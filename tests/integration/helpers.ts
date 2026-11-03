@@ -84,6 +84,17 @@ async function loginToWorld(page: Page): Promise<void> {
   await page.goto(`${testBaseUrl()}/join`, { waitUntil: "domcontentloaded", timeout: 30_000 });
   await joinAsGamemaster(page);
   await ensureModuleActive(page);
+  await storeBrowserToken(page);
+}
+
+/**
+ * Stores DEMIPLANE_TOKEN as this browser's own token. The token is a
+ * client-scoped setting (localStorage), so it can't be seeded into the world;
+ * every test page sets it after joining instead.
+ */
+async function storeBrowserToken(page: Page): Promise<void> {
+  const token = process.env.DEMIPLANE_TOKEN;
+  if (token) await setSetting(page, MODULE_ID, "demiplaneToken", token);
 }
 
 /**
