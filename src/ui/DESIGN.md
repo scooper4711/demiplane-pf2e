@@ -21,7 +21,7 @@ surface, all taking their flow collaborators as parameters:
 
 | From                       | Role                                                     | Names                                        |
 | -------------------------- | -------------------------------------------------------- | -------------------------------------------- |
-| `settings.ts`              | World settings + settings-dialog UX                      | `registerSettings`                           |
+| `settings.ts`              | Module settings + settings-dialog UX                     | `registerSettings`                           |
 | `module-api.ts`            | External `game.modules` API with guard notifications     | `registerModuleApi`                          |
 | `demiplane-info-button.ts` | Sheet header button + full sync dialog                   | `registerDemiplaneInfoButton`                |
 | `character-link-dialog.ts` | Per-actor link/unlink dialog                             | `CharacterLinkDialog`                        |

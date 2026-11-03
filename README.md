@@ -130,7 +130,7 @@ You can find this by opening your character on Demiplane and copying the URL fro
 
 In **Settings > Module Settings > Demiplane PF2e Sync**:
 
-- **Demiplane Authorization Token** — The GM must provide the token used to access the Demiplane API. Players can use the token for imports and sync operations, but the token setting is hidden from them.
+- **Your Demiplane Token** — Each player (and the GM) enters their own Demiplane token. Demiplane only lets an account read and update the characters it owns, so a player's character can only be imported and synced with that player's token. The token is stored only in the browser you enter it in, so enter it again on each browser or device you play from.
 
 ### Getting the Demiplane Token
 
@@ -144,7 +144,7 @@ The easiest way to get your token is with a Chrome browser extension that captur
 3. Open any character sheet on Demiplane.
 4. Click the extension icon — it will show the captured token.
 5. Copy the token. If the value starts with `Bearer `, you can paste the whole thing — the module strips that prefix automatically.
-6. In Foundry, open **Settings > Module Settings > Demiplane PF2e Sync**, paste the token into **Demiplane Authorization Token**, and save.
+6. In Foundry, open **Settings > Module Settings > Demiplane PF2e Sync**, paste the token into **Your Demiplane Token**, and save. Click **Validate token** to check it.
 
 <details>
 <summary>Alternative: using browser DevTools (for technical users)</summary>
@@ -158,11 +158,17 @@ The easiest way to get your token is with a Chrome browser extension that captur
 
 </details>
 
-The token is stored as a world setting so players can import characters they own without seeing or entering the token. Demiplane tokens expire, so the GM must repeat these steps when imports begin reporting authentication errors. Treat the token like a password and do not share it outside the Foundry world.
+The token is stored only in your browser, never in the Foundry world, so other players and the GM can't see it. Demiplane tokens expire, so repeat these steps when imports or syncs begin reporting authentication errors. Treat the token like a password and do not share it.
+
+When several people are connected, changes to a character are pushed to Demiplane from its owner's browser, using the owner's token. The GM's browser only pushes when no player who owns the character is connected, which works for characters the GM owns on Demiplane.
+
+Earlier versions stored a single shared token in the world. The first time the GM opens the world after upgrading, that shared token is removed from the world and kept in the GM's browser only.
 
 ## Troubleshooting
 
-**"No Demiplane token configured"** — Ask the GM to configure the authorization token. See the [Getting the Demiplane Token](#getting-the-demiplane-token) section above.
+**"No Demiplane token configured"** — Enter your own token in the module settings. See the [Getting the Demiplane Token](#getting-the-demiplane-token) section above.
+
+**"Character not found"** — Demiplane only returns characters owned by the account whose token is used. Make sure the character's owner has entered their own token, and that they (not the GM) import and sync it.
 
 **"Your Demiplane token has expired"** — Demiplane tokens expire. Repeat the [Getting the Demiplane Token](#getting-the-demiplane-token) steps above and paste the fresh token into the module settings.
 
