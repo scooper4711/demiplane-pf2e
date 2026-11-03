@@ -29,13 +29,15 @@ describe("isClientElectedWriter", () => {
     (globalThis as unknown as { game?: unknown }).game = undefined;
   });
 
-  it("elects a GM over a non-GM owner", () => {
+  it("elects the owning player over a GM", () => {
     const users: TestUser[] = [
       { id: "gm", name: "Gm", role: 4, isGM: true, active: true },
       { id: "me", name: "Me", role: 1, isGM: false, active: true },
     ];
     setupGame({ id: "me", name: "Me", role: 1, isGM: false, active: true }, users);
-    expect(isClientElectedWriter(actorWithOwners("me"))).toBe(false);
+    expect(isClientElectedWriter(actorWithOwners("gm", "me"))).toBe(true);
+    setupGame({ id: "gm", name: "Gm", role: 4, isGM: true, active: true }, users);
+    expect(isClientElectedWriter(actorWithOwners("gm", "me"))).toBe(false);
   });
 
   it("elects the owner when no GM or assistant GM is online", () => {
@@ -44,15 +46,38 @@ describe("isClientElectedWriter", () => {
     expect(isClientElectedWriter(actorWithOwners("me"))).toBe(true);
   });
 
-  it("elects an assistant GM over a non-GM owner", () => {
+  it("elects the owning player over an assistant GM", () => {
     const users: TestUser[] = [
       { id: "asst", name: "Asst", role: 3, isGM: true, active: true },
       { id: "owner", name: "Owner", role: 1, isGM: false, active: true },
     ];
     setupGame({ id: "asst", name: "Asst", role: 3, isGM: true, active: true }, users);
-    expect(isClientElectedWriter(actorWithOwners("owner"))).toBe(true);
-    setupGame({ id: "owner", name: "Owner", role: 1, isGM: false, active: true }, users);
     expect(isClientElectedWriter(actorWithOwners("owner"))).toBe(false);
+    setupGame({ id: "owner", name: "Owner", role: 1, isGM: false, active: true }, users);
+    expect(isClientElectedWriter(actorWithOwners("owner"))).toBe(true);
+  });
+
+  it("falls back to a GM over an assistant GM when no owning player is online", () => {
+    const users: TestUser[] = [
+      { id: "asst", name: "Asst", role: 3, isGM: true, active: true },
+      { id: "gm", name: "Zgm", role: 4, isGM: true, active: true },
+      { id: "owner", name: "Owner", role: 1, isGM: false, active: false },
+    ];
+    setupGame({ id: "gm", name: "Zgm", role: 4, isGM: true, active: true }, users);
+    expect(isClientElectedWriter(actorWithOwners("owner"))).toBe(true);
+    setupGame({ id: "asst", name: "Asst", role: 3, isGM: true, active: true }, users);
+    expect(isClientElectedWriter(actorWithOwners("owner"))).toBe(false);
+  });
+
+  it("breaks owner ties alphabetically by name", () => {
+    const users: TestUser[] = [
+      { id: "b", name: "Bea", role: 1, isGM: false, active: true },
+      { id: "a", name: "Al", role: 2, isGM: false, active: true },
+    ];
+    setupGame({ id: "a", name: "Al", role: 2, isGM: false, active: true }, users);
+    expect(isClientElectedWriter(actorWithOwners("a", "b"))).toBe(true);
+    setupGame({ id: "b", name: "Bea", role: 1, isGM: false, active: true }, users);
+    expect(isClientElectedWriter(actorWithOwners("a", "b"))).toBe(false);
   });
 
   it("breaks GM ties alphabetically by name (deterministic)", () => {

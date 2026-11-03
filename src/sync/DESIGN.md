@@ -35,8 +35,10 @@ the barrel.
   boolean) lets concurrent syncs unload independently; `isSyncActive` gates
   hook queueing everywhere, `isRemoteSyncActive` gates pushes from other
   clients only.
-- **Election** (`sync-election.ts`): GM > assistant GM > owner, name
-  tiebreak — pure and dependency-free, shared by push and notices.
+- **Election** (`sync-election.ts`): owning player > GM > assistant GM,
+  name tiebreak — pure and dependency-free, shared by push and notices.
+  The owner goes first because each user holds their own Demiplane token
+  and Demiplane only serves a character to the account that owns it.
 - **Issues** (`sync-issues.ts`): the data behind the directory badge, the
   titlebar dot, the info dialog, and the mapping editor. Unmapped slugs,
   unresolved choices, and choice overrides are replaced wholesale each
