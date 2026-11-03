@@ -12,6 +12,12 @@
 /** Link to the README section explaining how to obtain a token. */
 export const TOKEN_HELP_URL = "https://github.com/scooper4711/demiplane-pf2e#getting-the-demiplane-token";
 
+/** Where each user enters their own token, as shown in error messages. */
+const TOKEN_SETTING_LOCATION = "Settings > Module Settings > Demiplane PF2e Sync (Your Demiplane Token)";
+
+/** Shown wherever a Demiplane request is attempted without a token in this browser. */
+export const NO_TOKEN_MESSAGE = `No Demiplane token configured. Enter your own token in ${TOKEN_SETTING_LOCATION}.`;
+
 /** Hasura/GraphQL phrasings meaning the token expired. */
 const TOKEN_EXPIRED_RE = /jwt[^a-z]*expir|expir[^a-z]*jwt|jwt[^a-z]*could not verify|could not verify[^a-z]*jwt/i;
 
@@ -26,16 +32,10 @@ const TOKEN_REJECTED_RE =
 export function toUserFacingTokenError(error: unknown): string | null {
   const message = error instanceof Error ? error.message : String(error ?? "");
   if (TOKEN_EXPIRED_RE.test(message)) {
-    return (
-      "Your Demiplane token has expired. Ask your GM to paste a new one into " +
-      "Settings > Module Settings > Demiplane PF2e Sync (Demiplane Authorization Token)."
-    );
+    return `Your Demiplane token has expired. Paste a new one into ${TOKEN_SETTING_LOCATION}.`;
   }
   if (TOKEN_REJECTED_RE.test(message)) {
-    return (
-      "Demiplane rejected the token. Ask your GM to check it in " +
-      "Settings > Module Settings > Demiplane PF2e Sync (Demiplane Authorization Token)."
-    );
+    return `Demiplane rejected your token. Check it in ${TOKEN_SETTING_LOCATION}.`;
   }
   return null;
 }

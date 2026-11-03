@@ -117,7 +117,7 @@ describe("sync-issues", () => {
 
     expect([...getImportIssues(actor)].some((issue) => issue.includes("token has expired"))).toBe(true);
     expect([...getImportIssues(actor)].some((issue) => issue.includes("Jwt expired"))).toBe(false);
-    expect([...getExportIssues(actor)].some((issue) => issue.includes("rejected the token"))).toBe(true);
+    expect([...getExportIssues(actor)].some((issue) => issue.includes("rejected your token"))).toBe(true);
   });
 
   // Regression: against real Foundry, setFlag defers the visible flag update

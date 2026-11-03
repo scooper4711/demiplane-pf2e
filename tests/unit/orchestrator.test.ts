@@ -182,7 +182,7 @@ describe("ImportOrchestrator", () => {
     {
       name: "translates a token-rejection failure into plain language",
       rejection: "GraphQL errors: unauthorized",
-      expected: "Demiplane rejected the token",
+      expected: "Demiplane rejected your token",
     },
     {
       // The client throws `Character not found: <id>` for an empty result set.

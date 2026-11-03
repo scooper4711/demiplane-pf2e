@@ -52,7 +52,7 @@ export {
   toFoundrySlug,
 } from "./slug-utils.js";
 export { readConfiguredToken, syncClientToken } from "./token-source.js";
-export { TOKEN_HELP_URL, toUserFacingSyncError } from "./token.js";
+export { NO_TOKEN_MESSAGE, TOKEN_HELP_URL, toUserFacingSyncError } from "./token.js";
 export {
   ChoiceKey,
   ChoiceOverrides,
