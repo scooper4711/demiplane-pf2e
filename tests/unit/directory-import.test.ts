@@ -8,6 +8,7 @@ import {
 } from "../../src/ui/directory-import.js";
 import { DEMIPLANE_SHEET_BASE } from "../../src/core/config.js";
 import { MODULE_ID } from "../../src/core/types.js";
+import { NO_TOKEN_MESSAGE } from "../../src/core/token.js";
 
 const UUID = "123e4567-e89b-12d3-a456-426614174000";
 const TOKEN = "token-abc";
@@ -113,9 +114,7 @@ describe("directory-import", () => {
 
       await onImportButtonClick(importCharacter);
 
-      expect(globalThis.ui.notifications.error).toHaveBeenCalledWith(
-        "No Demiplane token configured. Set it in module settings."
-      );
+      expect(globalThis.ui.notifications.error).toHaveBeenCalledWith(NO_TOKEN_MESSAGE);
     });
 
     it("returns silently when actor creation fails", async () => {

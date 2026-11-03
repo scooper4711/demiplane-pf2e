@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { installFoundryMocks, createMockActor } from "./foundry-mocks.js";
 import { buildUpdateFromDemiplaneOption, canOpenSyncDialog } from "../../src/ui/actor-context-menu.js";
 import { MODULE_ID } from "../../src/core/types.js";
+import { NO_TOKEN_MESSAGE } from "../../src/core/token.js";
 
 const CHARACTER_ID = "char-123";
 const TOKEN = "token-abc";
@@ -134,7 +135,7 @@ describe("actor-context-menu", () => {
 
       await option.onClick({}, entryElement("a1"));
 
-      expect(globalThis.ui.notifications.error).toHaveBeenCalledWith("No Demiplane token configured.");
+      expect(globalThis.ui.notifications.error).toHaveBeenCalledWith(NO_TOKEN_MESSAGE);
       expect(importCharacter).not.toHaveBeenCalled();
     });
 

@@ -1,4 +1,11 @@
-import { MODULE_ID, debugLog, computeEngineSig, toUserFacingSyncError, syncClientToken } from "../core/index.js";
+import {
+  MODULE_ID,
+  NO_TOKEN_MESSAGE,
+  debugLog,
+  computeEngineSig,
+  toUserFacingSyncError,
+  syncClientToken,
+} from "../core/index.js";
 
 import { addExportIssue, isRemoteSyncActive, isWritingEnabled, isClientElectedWriter } from "../sync/index.js";
 import type { DemiplaneClient } from "@scooper4711/demiplane-api";
@@ -352,7 +359,7 @@ export class ExportManager {
     // updateSetting event for) still authenticates the push. The setting — not
     // the client's cached copy — is the source of truth.
     if (syncClientToken(this.client)) return null;
-    const error = "No Demiplane token configured. Ask your GM to set it in module settings.";
+    const error = NO_TOKEN_MESSAGE;
     addExportIssue(actor, error);
     this.notifyFailure(error);
     return error;

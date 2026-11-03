@@ -1,4 +1,4 @@
-import { MODULE_ID } from "../core/index.js";
+import { MODULE_ID, NO_TOKEN_MESSAGE } from "../core/index.js";
 import type { ImportCharacterFn } from "../flows/index.js";
 import { isSyncActive } from "../sync/index.js";
 
@@ -65,7 +65,7 @@ export function buildUpdateFromDemiplaneOption(importCharacter: ImportCharacterF
 
       const token = game.settings.get(MODULE_ID, "demiplaneToken");
       if (typeof token !== "string" || !token) {
-        ui.notifications.error("No Demiplane token configured.");
+        ui.notifications.error(NO_TOKEN_MESSAGE);
         return;
       }
 

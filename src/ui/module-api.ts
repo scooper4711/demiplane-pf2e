@@ -1,4 +1,4 @@
-import { MODULE_ID } from "../core/index.js";
+import { MODULE_ID, NO_TOKEN_MESSAGE } from "../core/index.js";
 import type { ExportCharacterFn, ImportCharacterFn } from "../flows/index.js";
 
 /**
@@ -20,7 +20,7 @@ export function registerModuleApi(importCharacter: ImportCharacterFn, exportChar
       }
       const token = options?.token || (game.settings.get(MODULE_ID, "demiplaneToken") as string);
       if (!token) {
-        ui.notifications.error("No Demiplane token configured. Set it in module settings.");
+        ui.notifications.error(NO_TOKEN_MESSAGE);
         return null;
       }
       const wipe = options?.wipe === true;

@@ -1,5 +1,5 @@
 import type { DialogV2Button } from "@client/applications/api/dialog.mjs";
-import { MODULE_ID, formatUnmapped, DEMIPLANE_SHEET_BASE, KOFI_URL } from "../core/index.js";
+import { MODULE_ID, formatUnmapped, DEMIPLANE_SHEET_BASE, KOFI_URL, NO_TOKEN_MESSAGE } from "../core/index.js";
 import type { ChoiceOverrides, ImportSummary, UnresolvedChoice } from "../core/index.js";
 import {
   isWritingEnabled,
@@ -448,7 +448,7 @@ function buildManualItemsSection(items: Array<{ name: string; type: string }>): 
 async function performUpdate(actor: Actor, characterId: string, importCharacter: ImportCharacterFn): Promise<void> {
   const token = game.settings.get(MODULE_ID, "demiplaneToken") as string;
   if (!token) {
-    ui.notifications.error("No Demiplane token configured. Ask your GM to set it in module settings.");
+    ui.notifications.error(NO_TOKEN_MESSAGE);
     return;
   }
 

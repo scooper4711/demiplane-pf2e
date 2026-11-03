@@ -1,4 +1,4 @@
-import { MODULE_ID, DEMIPLANE_SHEET_BASE, IMPORT_PLACEHOLDER_NAME } from "../core/index.js";
+import { MODULE_ID, DEMIPLANE_SHEET_BASE, IMPORT_PLACEHOLDER_NAME, NO_TOKEN_MESSAGE } from "../core/index.js";
 
 import { findActorLinkedTo } from "../sync/index.js";
 import type { ImportCharacterFn } from "../flows/index.js";
@@ -60,7 +60,7 @@ export async function onImportButtonClick(importCharacter: ImportCharacterFn): P
 
   const token = game.settings.get(MODULE_ID, "demiplaneToken") as string;
   if (!token) {
-    ui.notifications?.error("No Demiplane token configured. Set it in module settings.");
+    ui.notifications?.error(NO_TOKEN_MESSAGE);
     return;
   }
 
