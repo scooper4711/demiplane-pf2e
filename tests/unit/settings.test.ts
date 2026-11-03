@@ -165,33 +165,24 @@ describe("settings", () => {
     expect(typeof settingsCallback()).toBe("function");
   });
 
-  it("hides the token field for non-GMs", () => {
+  // Every user enters their own token, so players see the field and its
+  // validation button just like GMs.
+  it.each([
+    ["GMs", true],
+    ["players", false],
+  ])("shows the token field with a validation button to %s", (_label, isGM) => {
     registerSettings();
-    user.isGM = false;
-    settingsCallback()?.({}, html);
-    expect(input.closest).toHaveBeenCalledWith(".form-group");
-    expect(formGroup.remove).toHaveBeenCalled();
-  });
-
-  it("does not hide the token field for GMs", () => {
-    registerSettings();
-    user.isGM = true;
+    user.isGM = isGM;
     settingsCallback()?.({}, html);
     expect(formGroup.remove).not.toHaveBeenCalled();
-  });
-
-  it("adds a token validation button for GMs", () => {
-    registerSettings();
-    settingsCallback()?.({}, html);
     expect(formFields.appendChild).toHaveBeenCalledWith(button);
     expect(button._handler).toBeTypeOf("function");
   });
 
-  it("does not add a token validation button for non-GMs", () => {
+  it("registers the token per browser so it is never sent to other players", () => {
     registerSettings();
-    user.isGM = false;
-    settingsCallback()?.({}, html);
-    expect(formFields.appendChild).not.toHaveBeenCalled();
+    const call = register.mock.calls.find((c) => c[1] === "demiplaneToken");
+    expect(call![2].scope).toBe("client");
   });
 
   it("reports success when the token validates", async () => {
@@ -240,7 +231,7 @@ describe("settings", () => {
     await button._handler?.();
     expect(hoisted.validateToken).not.toHaveBeenCalled();
     expect(prompt).toHaveBeenCalledWith(
-      expect.objectContaining({ content: expect.stringContaining("Enter a Demiplane authorization token") })
+      expect.objectContaining({ content: expect.stringContaining("Enter your Demiplane token") })
     );
   });
 

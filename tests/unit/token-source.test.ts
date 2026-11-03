@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { readConfiguredToken, syncClientToken } from "../../src/core/token-source.js";
+import { readConfiguredToken, removeLegacyWorldToken, syncClientToken } from "../../src/core/token-source.js";
 import { MODULE_ID } from "../../src/core/types.js";
 
 /** Minimal client stand-in that records the last token it was given. */
@@ -80,5 +80,83 @@ describe("token-source", () => {
     readConfiguredToken();
 
     expect(get).toHaveBeenCalledWith(MODULE_ID, "demiplaneToken");
+  });
+
+  describe("removeLegacyWorldToken", () => {
+    interface LegacyGame {
+      browserToken?: string;
+      canModify?: boolean;
+      legacyValue?: unknown;
+    }
+
+    /** Stubs a game with this browser's token and an optional legacy world Setting document. */
+    function stubLegacyGame({ browserToken = "", canModify = true, legacyValue }: LegacyGame) {
+      const store = { token: browserToken };
+      const legacyDelete = vi.fn().mockResolvedValue(undefined);
+      const getSetting = vi.fn((key: string) =>
+        legacyValue === undefined ? undefined : { key, value: legacyValue, delete: legacyDelete }
+      );
+      const set = vi.fn(async (_moduleId: string, _key: string, value: string) => {
+        store.token = value;
+      });
+      vi.stubGlobal("game", {
+        user: { can: (permission: string) => permission === "SETTINGS_MODIFY" && canModify },
+        settings: {
+          get: () => store.token,
+          set,
+          storage: { get: () => ({ getSetting }) },
+        },
+      });
+      return { store, legacyDelete, getSetting, set };
+    }
+
+    it("does nothing for users who cannot modify world settings", async () => {
+      const { getSetting, legacyDelete } = stubLegacyGame({ canModify: false, legacyValue: '"old"' });
+
+      expect(await removeLegacyWorldToken()).toBe(false);
+      expect(getSetting).not.toHaveBeenCalled();
+      expect(legacyDelete).not.toHaveBeenCalled();
+    });
+
+    it("does nothing when no legacy world token exists", async () => {
+      const { set } = stubLegacyGame({});
+
+      expect(await removeLegacyWorldToken()).toBe(false);
+      expect(set).not.toHaveBeenCalled();
+    });
+
+    it("moves a JSON-encoded legacy token into this browser and deletes the world copy", async () => {
+      const { store, legacyDelete, getSetting } = stubLegacyGame({ legacyValue: '"Bearer old.jwt.value"' });
+
+      expect(await removeLegacyWorldToken()).toBe(true);
+      expect(getSetting).toHaveBeenCalledWith(`${MODULE_ID}.demiplaneToken`);
+      expect(store.token).toBe("old.jwt.value");
+      expect(legacyDelete).toHaveBeenCalled();
+    });
+
+    it("accepts an already-parsed legacy value", async () => {
+      const { store } = stubLegacyGame({ legacyValue: "plain.jwt.value" });
+
+      await removeLegacyWorldToken();
+
+      expect(store.token).toBe("plain.jwt.value");
+    });
+
+    it("keeps this browser's own token and still deletes the world copy", async () => {
+      const { store, legacyDelete, set } = stubLegacyGame({ browserToken: "mine", legacyValue: '"old"' });
+
+      expect(await removeLegacyWorldToken()).toBe(true);
+      expect(set).not.toHaveBeenCalled();
+      expect(store.token).toBe("mine");
+      expect(legacyDelete).toHaveBeenCalled();
+    });
+
+    it("deletes an empty or non-string legacy value without storing it", async () => {
+      const { set, legacyDelete } = stubLegacyGame({ legacyValue: 42 });
+
+      expect(await removeLegacyWorldToken()).toBe(true);
+      expect(set).not.toHaveBeenCalled();
+      expect(legacyDelete).toHaveBeenCalled();
+    });
   });
 });

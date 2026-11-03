@@ -1,4 +1,4 @@
-import { MODULE_ID, debugLog, syncClientToken } from "./core/index.js";
+import { MODULE_ID, debugLog, syncClientToken, removeLegacyWorldToken } from "./core/index.js";
 
 import { DemiplaneClient } from "@scooper4711/demiplane-api";
 import {
@@ -82,6 +82,7 @@ async function initializeModule(): Promise<void> {
   recoverStaleSyncPauses();
 
   registerTokenSyncHooks();
+  void removeSharedToken();
   registerMappingSyncHook();
   registerModuleApi(importFn, exportFn);
 
@@ -122,12 +123,32 @@ function registerDuplicateLinkGuard(): void {
   }) as (...args: unknown[]) => void);
 }
 
-function registerTokenSyncHooks(): void {
-  Hooks.on("updateSetting", ((setting: { key: string }) => {
-    if (setting.key === `${MODULE_ID}.demiplaneToken`) {
-      syncClientToken(client);
+/**
+ * Deletes the shared token older versions kept as a world setting (visible to
+ * every client), moving it into this GM's browser, and tells the GM that each
+ * player now enters their own token.
+ */
+async function removeSharedToken(): Promise<void> {
+  try {
+    if (await removeLegacyWorldToken()) {
+      ui.notifications.info(
+        "Demiplane PF2e Sync: the shared Demiplane token was removed and kept in this browser only. " +
+          "Each player now enters their own token in Module Settings."
+      );
     }
+  } catch (error) {
+    debugLog(`[token] removing the shared token failed: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
 
+function registerTokenSyncHooks(): void {
+  // The token is client-scoped, so changes fire clientSettingChanged rather
+  // than updateSetting.
+  Hooks.on("clientSettingChanged", ((key: string) => {
+    if (key === `${MODULE_ID}.demiplaneToken`) syncClientToken(client);
+  }) as (...args: unknown[]) => void);
+
+  Hooks.on("updateSetting", ((setting: { key: string }) => {
     // The pre-release warning is tied to writing being enabled. Show it whenever
     // the write level changes to a value that permits writing, so users are
     // re-warned before writing.
