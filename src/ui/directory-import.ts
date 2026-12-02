@@ -1,7 +1,9 @@
-import { MODULE_ID, DEMIPLANE_SHEET_BASE, IMPORT_PLACEHOLDER_NAME, NO_TOKEN_MESSAGE } from "../core/index.js";
+import { MODULE_ID, DEMIPLANE_SHEET_BASE, IMPORT_PLACEHOLDER_NAME } from "../core/index.js";
 
 import { findActorLinkedTo } from "../sync/index.js";
 import type { ImportCharacterFn } from "../flows/index.js";
+import { previewCharacter } from "./character-preview.js";
+import { ensureWorkingToken } from "./token-dialog.js";
 
 /**
  * The "Import Demiplane Character" sidebar button flow, extracted from the
@@ -58,9 +60,14 @@ export async function onImportButtonClick(importCharacter: ImportCharacterFn): P
     return;
   }
 
-  const token = game.settings.get(MODULE_ID, "demiplaneToken") as string;
-  if (!token) {
-    ui.notifications?.error(NO_TOKEN_MESSAGE);
+  const token = await ensureWorkingToken();
+  if (!token) return;
+
+  // Read the character before creating anything, so a link this account can't
+  // read doesn't leave an empty "Importing..." actor behind.
+  const preview = await previewCharacter(characterId, token);
+  if (!preview.found) {
+    ui.notifications?.error(preview.message);
     return;
   }
 

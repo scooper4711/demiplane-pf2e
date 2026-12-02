@@ -1,5 +1,5 @@
 import type { DialogV2Button } from "@client/applications/api/dialog.mjs";
-import { MODULE_ID, formatUnmapped, DEMIPLANE_SHEET_BASE, KOFI_URL, NO_TOKEN_MESSAGE } from "../core/index.js";
+import { MODULE_ID, formatUnmapped, DEMIPLANE_SHEET_BASE, KOFI_URL } from "../core/index.js";
 import type { ChoiceOverrides, UnresolvedChoice } from "../core/index.js";
 import type { ExportCharacterFn, ImportCharacterFn } from "../flows/index.js";
 import {
@@ -16,6 +16,8 @@ import {
   shouldShowIndicator,
 } from "../sync/index.js";
 
+import { escapeHtml } from "./html.js";
+import { ensureWorkingToken } from "./token-dialog.js";
 import { localizeChoiceLabel } from "../import/choices/index.js";
 
 import { getDemiplaneMappingAppClass } from "../mapping/index.js";
@@ -273,15 +275,6 @@ function buildUnmappedItemsAction(): string {
   return `<p class="hint">Your GM can map these to Foundry items so they import next time.</p>`;
 }
 
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
-
 /**
  * Renders one dropdown per ChoiceSet the last import guessed at. Each lists
  * the ChoiceSet's options plus an explicit "not chosen" empty state, so a
@@ -439,11 +432,8 @@ function buildManualItemsSection(items: Array<{ name: string; type: string }>): 
 }
 
 async function performUpdate(actor: Actor, characterId: string, importCharacter: ImportCharacterFn): Promise<void> {
-  const token = game.settings.get(MODULE_ID, "demiplaneToken") as string;
-  if (!token) {
-    ui.notifications.error(NO_TOKEN_MESSAGE);
-    return;
-  }
+  const token = await ensureWorkingToken();
+  if (!token) return;
 
   // Start ("importing, don't modify…") and completion/error toasts come from
   // importLinkedCharacter, shared by every import path.

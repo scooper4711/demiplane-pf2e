@@ -2,7 +2,10 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { installFoundryMocks, createMockActor } from "./foundry-mocks.js";
 import { buildUpdateFromDemiplaneOption, canOpenSyncDialog } from "../../src/ui/actor-context-menu.js";
 import { MODULE_ID } from "../../src/core/types.js";
-import { NO_TOKEN_MESSAGE } from "../../src/core/token.js";
+
+// The token prompt is tested on its own; here it just yields a token or "".
+const tokenPrompt = vi.hoisted(() => ({ ensureWorkingToken: vi.fn() }));
+vi.mock("../../src/ui/token-dialog.js", () => tokenPrompt);
 
 const CHARACTER_ID = "char-123";
 const TOKEN = "token-abc";
@@ -128,21 +131,22 @@ describe("actor-context-menu", () => {
       expect(globalThis.foundry.applications.api.DialogV2.confirm).not.toHaveBeenCalled();
     });
 
-    it("reports a missing token on click", async () => {
+    it("stops without asking to confirm when no working token was given", async () => {
       const importCharacter = vi.fn();
       globalThis.game.actors.contents = [linkedActor("a1")];
+      tokenPrompt.ensureWorkingToken.mockResolvedValue("");
       const option = buildUpdateFromDemiplaneOption(importCharacter);
 
       await option.onClick({}, entryElement("a1"));
 
-      expect(globalThis.ui.notifications.error).toHaveBeenCalledWith(NO_TOKEN_MESSAGE);
+      expect(globalThis.foundry.applications.api.DialogV2.confirm).not.toHaveBeenCalled();
       expect(importCharacter).not.toHaveBeenCalled();
     });
 
     it("returns early when the update is not confirmed", async () => {
       const importCharacter = vi.fn();
       globalThis.game.actors.contents = [linkedActor("a1")];
-      await globalThis.game.settings.set(MODULE_ID, "demiplaneToken", TOKEN);
+      tokenPrompt.ensureWorkingToken.mockResolvedValue(TOKEN);
       globalThis.foundry.applications.api.DialogV2.confirm.mockResolvedValue(false);
       const option = buildUpdateFromDemiplaneOption(importCharacter);
 
@@ -155,7 +159,7 @@ describe("actor-context-menu", () => {
       const importCharacter = vi.fn().mockResolvedValue(summary({ errors: ["bad"] }));
       const actor = linkedActor("a1");
       globalThis.game.actors.contents = [actor];
-      await globalThis.game.settings.set(MODULE_ID, "demiplaneToken", TOKEN);
+      tokenPrompt.ensureWorkingToken.mockResolvedValue(TOKEN);
       globalThis.foundry.applications.api.DialogV2.confirm.mockResolvedValue(true);
       const option = buildUpdateFromDemiplaneOption(importCharacter);
 

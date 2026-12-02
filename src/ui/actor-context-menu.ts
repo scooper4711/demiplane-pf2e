@@ -1,6 +1,8 @@
-import { MODULE_ID, NO_TOKEN_MESSAGE } from "../core/index.js";
+import { MODULE_ID } from "../core/index.js";
 import type { ImportCharacterFn } from "../flows/index.js";
 import { isSyncActive } from "../sync/index.js";
+import { escapeHtml } from "./html.js";
+import { ensureWorkingToken } from "./token-dialog.js";
 
 /**
  * The actor directory context-menu option ("Update from Demiplane"), extracted
@@ -63,15 +65,12 @@ export function buildUpdateFromDemiplaneOption(importCharacter: ImportCharacterF
       // first (concurrent wipes, interleaved pushes), so refuse without noise.
       if (isSyncActive(actor)) return;
 
-      const token = game.settings.get(MODULE_ID, "demiplaneToken");
-      if (typeof token !== "string" || !token) {
-        ui.notifications.error(NO_TOKEN_MESSAGE);
-        return;
-      }
+      const token = await ensureWorkingToken();
+      if (!token) return;
 
       const confirmed = await foundry.applications.api.DialogV2.confirm({
         window: { title: "Update from Demiplane" },
-        content: `<p>This will delete all imported items on <strong>${actor.name}</strong> and re-import from Demiplane.</p><p>Manually added items will be preserved.</p>`,
+        content: `<p>This will delete all imported items on <strong>${escapeHtml(actor.name)}</strong> and re-import from Demiplane.</p><p>Manually added items will be preserved.</p>`,
       });
       if (!confirmed) return;
 

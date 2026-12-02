@@ -2,6 +2,10 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { showDemiplaneInfoDialog, registerDemiplaneInfoButton } from "../../src/ui/demiplane-info-button.js";
 import { MODULE_ID } from "../../src/core/types.js";
 
+// The token prompt is tested on its own; here it just yields a token or "".
+const tokenPrompt = vi.hoisted(() => ({ ensureWorkingToken: vi.fn() }));
+vi.mock("../../src/ui/token-dialog.js", () => tokenPrompt);
+
 const DEMI_UUID = "12345678-1234-1234-1234-123456789012";
 
 describe("demiplane-info-button", () => {
@@ -19,6 +23,7 @@ describe("demiplane-info-button", () => {
   };
 
   beforeEach(() => {
+    tokenPrompt.ensureWorkingToken.mockResolvedValue("tok");
     importFn = vi.fn().mockResolvedValue({ errors: [], itemsImported: 3 });
     exportFn = vi.fn().mockResolvedValue({ success: true });
     wait = vi.fn().mockResolvedValue("close");
@@ -220,6 +225,13 @@ describe("demiplane-info-button", () => {
     await showDemiplaneInfoDialog(actor as never, DEMI_UUID, importFn as never, exportFn as never);
     await clickAction("update");
     expect(importFn).toHaveBeenCalledWith(actor, DEMI_UUID, "tok", { wipe: "imported" });
+  });
+
+  it("does not update when no working token was given", async () => {
+    tokenPrompt.ensureWorkingToken.mockResolvedValue("");
+    await showDemiplaneInfoDialog(actor as never, DEMI_UUID, importFn as never, exportFn as never);
+    await clickAction("update");
+    expect(importFn).not.toHaveBeenCalled();
   });
 
   it("delegates the imported-item wipe instead of deleting before the sync pause", async () => {
