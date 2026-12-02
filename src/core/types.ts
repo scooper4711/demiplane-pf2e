@@ -33,6 +33,12 @@ export const PACKS = [
 
 export interface ImportOptions {
   token?: string;
+  /**
+   * Runs after Demiplane has been read successfully and before the import
+   * writes anything to the actor. Sync flows clear the actor here, so a bad
+   * token or an unreadable character can never cost the player their items.
+   */
+  beforeWrite?: () => Promise<void>;
 }
 
 export interface ImportSummary {
@@ -52,6 +58,11 @@ export interface ImportSummary {
   unresolvedChoices: UnresolvedChoice[];
   errors: string[];
   log: string[];
+  /**
+   * True when the import stopped before changing the actor (no token, a token
+   * Demiplane rejected, or a character that couldn't be read).
+   */
+  aborted?: boolean;
 }
 
 export interface DemiplaneEngineEntry {

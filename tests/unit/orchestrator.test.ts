@@ -55,6 +55,7 @@ function createMockClient(overrides: Record<string, unknown> = {}) {
   return {
     setToken: vi.fn(),
     isAuthenticated: vi.fn().mockReturnValue(true),
+    validateToken: vi.fn().mockResolvedValue(undefined),
     fetchCharacterData: vi.fn().mockResolvedValue({ engines: DEFAULT_ENGINES, engineCacheIdsBySource: {} }),
     fetchCharacterJournals: vi.fn().mockResolvedValue([]),
     ...overrides,
@@ -204,9 +205,11 @@ describe("ImportOrchestrator", () => {
   it("stores the server updated timestamp when present", async () => {
     mockChoiceSetPrototype();
     const client = createMockClient({
-      fetchCharacterData: vi
-        .fn()
-        .mockResolvedValue({ engines: [], engineCacheIdsBySource: {}, updated: "2026-05-05T00:00:00.000Z" }),
+      fetchCharacterData: vi.fn().mockResolvedValue({
+        engines: DEFAULT_ENGINES,
+        engineCacheIdsBySource: {},
+        updated: "2026-05-05T00:00:00.000Z",
+      }),
     });
     const orchestrator = new ImportOrchestrator(client as never);
     const actor = createMockActor();
@@ -227,6 +230,59 @@ describe("ImportOrchestrator", () => {
       createMockClient({ fetchCharacterData: vi.fn().mockRejectedValue("string-fail") }) as never
     ).importCharacter(actor as never, "test-uuid", { token: "token" });
     expect(stringErrors.errors[0]).toContain("string-fail");
+  });
+
+  describe("reads Demiplane before anything is written", () => {
+    const failures = [
+      { name: "expired token", client: { validateToken: vi.fn().mockRejectedValue(new Error("JWTExpired")) } },
+      { name: "rejected token", client: { validateToken: vi.fn().mockRejectedValue(new Error("unauthorized")) } },
+      { name: "network error", client: { validateToken: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")) } },
+      {
+        name: "character owned by another account",
+        client: { fetchCharacterData: vi.fn().mockRejectedValue(new Error("Character not found: x")) },
+      },
+      {
+        name: "empty engine list",
+        client: { fetchCharacterData: vi.fn().mockResolvedValue({ engines: [], engineCacheIdsBySource: {} }) },
+      },
+    ];
+
+    it.each(failures)("aborts without touching the actor: $name", async ({ client }) => {
+      const beforeWrite = vi.fn();
+      const actor = createMockActor();
+      const orchestrator = new ImportOrchestrator(createMockClient(client) as never);
+
+      const summary = await orchestrator.importCharacter(actor as never, "test-uuid", { token: "t", beforeWrite });
+
+      expect(summary.aborted).toBe(true);
+      expect(summary.errors).toHaveLength(1);
+      expect(beforeWrite).not.toHaveBeenCalled();
+      expect(actor.setFlag).not.toHaveBeenCalled();
+      expect(actor.createEmbeddedDocuments).not.toHaveBeenCalled();
+      expect(actor.deleteEmbeddedDocuments).not.toHaveBeenCalled();
+    });
+
+    it("validates, reads, then runs beforeWrite before the first actor write", async () => {
+      mockChoiceSetPrototype();
+      const order: string[] = [];
+      const client = createMockClient({
+        validateToken: vi.fn(async () => void order.push("validate")),
+        fetchCharacterData: vi.fn(async () => {
+          order.push("read");
+          return { engines: DEFAULT_ENGINES, engineCacheIdsBySource: {} };
+        }),
+      });
+      const actor = createMockActor();
+      actor.setFlag.mockImplementation(async () => void order.push("write"));
+      const beforeWrite = vi.fn(async () => void order.push("beforeWrite"));
+
+      await new ImportOrchestrator(client as never).importCharacter(actor as never, "test-uuid", {
+        token: "t",
+        beforeWrite,
+      });
+
+      expect(order.slice(0, 4)).toEqual(["validate", "read", "beforeWrite", "write"]);
+    });
   });
 
   it("reports a clear error when no client is configured", async () => {

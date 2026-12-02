@@ -12,11 +12,23 @@ export async function deleteImportedItems(actor: Actor): Promise<number> {
     const moduleFlags = item.flags?.[MODULE_ID] as Record<string, unknown> | undefined;
     return moduleFlags !== undefined;
   });
-  if (importedItems.length === 0) return 0;
+  return deleteItems(actor, importedItems);
+}
 
+/**
+ * Deletes every item on the actor, including hand-added ones. Used when a
+ * player connects an existing PC to Demiplane and has confirmed that the whole
+ * character is replaced.
+ */
+export async function deleteAllItems(actor: Actor): Promise<number> {
+  return deleteItems(actor, Array.from(actor.items));
+}
+
+async function deleteItems(actor: Actor, items: Array<{ id: string | null }>): Promise<number> {
+  if (items.length === 0) return 0;
   await actor.deleteEmbeddedDocuments(
     "Item",
-    importedItems.map((item) => (item as { id: string }).id)
+    items.map((item) => String(item.id))
   );
-  return importedItems.length;
+  return items.length;
 }

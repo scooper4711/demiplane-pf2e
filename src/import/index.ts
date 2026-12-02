@@ -4,4 +4,4 @@
  * shared/, and spells/ — import those barrels directly, not this one.
  */
 export { ImportOrchestrator } from "./orchestrator.js";
-export { deleteImportedItems } from "./reconcile.js";
+export { deleteAllItems, deleteImportedItems } from "./reconcile.js";

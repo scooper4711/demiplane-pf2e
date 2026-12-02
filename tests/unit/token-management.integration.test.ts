@@ -20,6 +20,8 @@ import { MODULE_ID } from "../../src/core/types.js";
 const CHARACTER_ID = "a1b2c3d4-e5f6-7890-abcd-ef1234567890";
 const JWT = "header.payload.signature";
 const UPDATED = "2026-01-01T00:00:00.000Z";
+/** A minimal non-empty engine list: an empty one is treated as a failed read. */
+const NAME_ENGINE = { id: "1", name: "character_name", type: "CustomDemiplaneEngine", args: {}, value: "Test" };
 
 /**
  * An actor linked to CHARACTER_ID. setFlag on the mock is a no-op, so the
@@ -69,8 +71,12 @@ function installGraphqlStub(): { authHeaders: Array<string | undefined> } {
 function resolveGraphqlResponse(body: string): Record<string, unknown> {
   const operation = readOperationName(body);
   switch (operation) {
+    case "validateToken":
+      return { demiplane_user_character: [{ uuid: CHARACTER_ID }] };
     case "character_data":
-      return { demiplane_user_character: [{ data: { engines: [], engineCacheIdsBySource: {} }, updated: UPDATED }] };
+      return {
+        demiplane_user_character: [{ data: { engines: [NAME_ENGINE], engineCacheIdsBySource: {} }, updated: UPDATED }],
+      };
     case "character_updated":
       return { demiplane_user_character: [{ updated: UPDATED }] };
     case "updateLastAccess":
