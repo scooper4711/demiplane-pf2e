@@ -24,7 +24,7 @@ export function registerModuleApi(importCharacter: ImportCharacterFn, exportChar
         return null;
       }
       const wipe = options?.wipe === true;
-      return importCharacter(actor, characterId, token, wipe ? { wipe } : undefined);
+      return importCharacter(actor, characterId, token, wipe ? { wipe: "imported" } : undefined);
     },
     exportNow: (actor: Actor) => exportCharacter(actor),
   };

@@ -7,8 +7,10 @@
  */
 export {
   ExportCharacterFn,
+  ImportFlowOptions,
   ImportCharacterFn,
   SyncFlowDeps,
+  WipeMode,
   exportLinkedCharacter,
   handlePushConflict,
   importLinkedCharacter,

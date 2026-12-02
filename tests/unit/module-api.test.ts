@@ -75,7 +75,7 @@ describe("module-api", () => {
 
     await moduleObject.api.importCharacter(actor, { token: "explicit", wipe: true });
 
-    expect(importCharacter).toHaveBeenCalledWith(actor, CHARACTER_ID, "explicit", { wipe: true });
+    expect(importCharacter).toHaveBeenCalledWith(actor, CHARACTER_ID, "explicit", { wipe: "imported" });
   });
 
   it("delegates exportNow to the export flow", async () => {

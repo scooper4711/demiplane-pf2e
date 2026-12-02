@@ -219,7 +219,7 @@ describe("demiplane-info-button", () => {
   it("updates from Demiplane when the update button is clicked", async () => {
     await showDemiplaneInfoDialog(actor as never, DEMI_UUID, importFn as never, exportFn as never);
     await clickAction("update");
-    expect(importFn).toHaveBeenCalledWith(actor, DEMI_UUID, "tok", { wipe: true });
+    expect(importFn).toHaveBeenCalledWith(actor, DEMI_UUID, "tok", { wipe: "imported" });
   });
 
   it("delegates the imported-item wipe instead of deleting before the sync pause", async () => {

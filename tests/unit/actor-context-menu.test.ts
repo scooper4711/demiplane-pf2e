@@ -163,7 +163,7 @@ describe("actor-context-menu", () => {
 
       // The menu confirms then delegates; start/completion/error toasts are the
       // shared importLinkedCharacter's job now.
-      expect(importCharacter).toHaveBeenCalledWith(actor, CHARACTER_ID, TOKEN, { wipe: true });
+      expect(importCharacter).toHaveBeenCalledWith(actor, CHARACTER_ID, TOKEN, { wipe: "imported" });
     });
   });
 });

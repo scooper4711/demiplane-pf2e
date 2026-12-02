@@ -1,6 +1,7 @@
 import type { DialogV2Button } from "@client/applications/api/dialog.mjs";
 import { MODULE_ID, formatUnmapped, DEMIPLANE_SHEET_BASE, KOFI_URL, NO_TOKEN_MESSAGE } from "../core/index.js";
-import type { ChoiceOverrides, ImportSummary, UnresolvedChoice } from "../core/index.js";
+import type { ChoiceOverrides, UnresolvedChoice } from "../core/index.js";
+import type { ExportCharacterFn, ImportCharacterFn } from "../flows/index.js";
 import {
   isWritingEnabled,
   isSyncActive,
@@ -18,14 +19,6 @@ import {
 import { localizeChoiceLabel } from "../import/choices/index.js";
 
 import { getDemiplaneMappingAppClass } from "../mapping/index.js";
-
-type ImportCharacterFn = (
-  actor: Actor,
-  characterId: string,
-  token: string,
-  options?: { wipe?: boolean }
-) => Promise<ImportSummary>;
-type ExportCharacterFn = (actor: Actor) => Promise<unknown>;
 
 /**
  * Registers a header button on linked actor sheets that opens
@@ -454,5 +447,5 @@ async function performUpdate(actor: Actor, characterId: string, importCharacter:
 
   // Start ("importing, don't modify…") and completion/error toasts come from
   // importLinkedCharacter, shared by every import path.
-  await importCharacter(actor, characterId, token, { wipe: true });
+  await importCharacter(actor, characterId, token, { wipe: "imported" });
 }

@@ -77,7 +77,7 @@ export function buildUpdateFromDemiplaneOption(importCharacter: ImportCharacterF
 
       // Start ("importing, don't modify…") and completion/error toasts come from
       // importLinkedCharacter, shared by every import path.
-      await importCharacter(actor, characterId, token, { wipe: true });
+      await importCharacter(actor, characterId, token, { wipe: "imported" });
     },
   };
   return option;
