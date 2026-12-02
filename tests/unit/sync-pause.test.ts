@@ -45,6 +45,28 @@ describe("sync-pause", () => {
     expect(isSyncActive(actor)).toBe(false);
   });
 
+  it("endSyncPause clears the mark even after the link was removed", async () => {
+    // A failed "Connect to Demiplane" unlinks the actor before the release runs.
+    const actor = makeActor("char-unlinked");
+    const token = await beginSyncPause(actor);
+    delete actor._store.characterId;
+    await endSyncPause(actor, token);
+
+    expect(tokensOf(actor)).toHaveLength(0);
+    actor._store.characterId = "char-unlinked";
+    expect(isSyncActive(actor)).toBe(false);
+  });
+
+  it("endSyncPause skips the flag write for an actor that was deleted", async () => {
+    const actor = makeActor("char-deleted");
+    const token = await beginSyncPause(actor);
+    Object.assign(actor, { id: "gone", collection: new Map() });
+    await endSyncPause(actor, token);
+
+    expect(actor.setFlag).toHaveBeenCalledTimes(1);
+    expect(isSyncActive(actor)).toBe(true); // the stale flag stays on the deleted document
+  });
+
   it("does not treat our own in-flight sync as a remote one", async () => {
     const actor = makeActor("char-3");
     await beginSyncPause(actor);

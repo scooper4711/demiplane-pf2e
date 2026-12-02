@@ -68,17 +68,18 @@ export async function beginSyncPause(actor: Actor): Promise<string | undefined> 
  * the slot") is what keeps overlapping syncs from stranding each other.
  */
 export async function endSyncPause(actor: Actor, token?: string): Promise<void> {
-  const characterId = actor.getFlag(MODULE_ID, "characterId") as string | undefined;
-  if (!characterId) return;
   if (token === undefined) {
     // No in-repo caller should hit this legacy path; drop our whole local
     // set rather than guessing at individual tokens.
-    localTokens.delete(characterId);
+    const characterId = actor.getFlag(MODULE_ID, "characterId") as string | undefined;
+    if (characterId) localTokens.delete(characterId);
     return;
   }
-  const set = localTokens.get(characterId);
-  set?.delete(token);
-  if (set && set.size === 0) localTokens.delete(characterId);
+  // Found by token, not by the actor's link: a failed "Connect to Demiplane"
+  // removes the link before this runs, and the mark must still be cleared.
+  forgetLocalToken(token);
+  // A placeholder actor removed after a failed import has nothing to clear.
+  if (actor.id && actor.collection?.has(actor.id) === false) return;
   const tokens = readTokens(actor).filter((t) => t !== token);
   try {
     await actor.setFlag(MODULE_ID, SYNC_TOKENS_FLAG, tokens);
@@ -86,6 +87,12 @@ export async function endSyncPause(actor: Actor, token?: string): Promise<void> 
     // Best-effort: a failed flag write should not abort the surrounding sync flow.
     // A stuck token wedges every future push into defer-forever, so scream loudly.
     console.warn(`${MODULE_ID} | endSyncPause flag write failed; sync tokens may be stuck: ${JSON.stringify(tokens)}`);
+  }
+}
+
+function forgetLocalToken(token: string): void {
+  for (const [characterId, set] of localTokens) {
+    if (set.delete(token) && set.size === 0) localTokens.delete(characterId);
   }
 }
 
