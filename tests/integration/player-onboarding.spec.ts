@@ -9,6 +9,8 @@ import { deleteAllActors, loginAsGamemaster, loginAsPlayer, stopCoverage, waitFo
  * - Connect to Demiplane: a player connects a PC they own, that already has
  *   a hand-added item, through the real context menu and dialogs, and ends
  *   up with the Demiplane character in its place.
+ * - Disconnect from Demiplane: the PC keeps its items, and connecting it
+ *   again warns that they will be replaced.
  */
 const VALEROS_UUID = process.env.VALEROS_L5_UUID ?? "a5884413-857f-444c-a5d6-24d819632c8a";
 const DEMIPLANE_TOKEN = process.env.DEMIPLANE_TOKEN ?? "";
@@ -52,6 +54,10 @@ test.describe("Player onboarding", () => {
     const gm = await browser.newPage();
     await loginAsGamemaster(gm);
     await deleteAllActors(gm);
+    // Without saved mappings the player's import has to resolve every item
+    // itself, which once tried to save the mappings and failed: only a GM may
+    // change world settings.
+    const savedMappings = await clearMappings(gm);
     const actorId = await createPlayerOwnedPc(gm);
 
     const player = await browser.newPage();
@@ -93,9 +99,33 @@ test.describe("Player onboarding", () => {
     expect(result.names).not.toContain("Hand-made Rope");
     expect(result.name).toMatch(/Valeros/);
 
+    // Disconnect keeps everything; connecting again warns about replacing it.
+    await waitForSyncRelease(player, VALEROS_UUID);
+    const itemsBefore = await itemIds(player, actorId);
+    await entry.click({ button: "right" });
+    await player.locator("#context-menu li", { hasText: "Disconnect from Demiplane" }).click();
+    const disconnect = player.locator(".application.dialog", { hasText: "Disconnect" });
+    await expect(disconnect).toContainText("replaces everything");
+    await disconnect.locator("button[data-action='yes']").click();
+    await expect(player.locator("#notifications li", { hasText: "no longer connected" })).toBeVisible();
+    expect(await linkOf(player, actorId)).toBeUndefined();
+    expect(await itemIds(player, actorId)).toEqual(itemsBefore);
+
+    await entry.click({ button: "right" });
+    await player.locator("#context-menu li", { hasText: "Connect to Demiplane" }).click();
+    const relink = player.locator(".application.dialog", { has: player.locator('input[name="characterLink"]') });
+    await relink.locator('input[name="characterLink"]').fill(VALEROS_UUID);
+    await relink.locator("button[data-action='ok']").click();
+    const warning = player.locator(".application.dialog", { hasText: "will be deleted" });
+    await expect(warning).toBeVisible({ timeout: 30_000 });
+    await warning.locator("button[data-action='no']").click();
+    expect(await linkOf(player, actorId)).toBeUndefined();
+    expect(await itemIds(player, actorId)).toEqual(itemsBefore);
+
+    // The actor is unlinked now, so there is no sync left to wait for.
     await stopCoverage(player, "player-onboarding-connect");
-    await waitForSyncRelease(gm, VALEROS_UUID);
     await deleteAllActors(gm);
+    await restoreMappings(gm, savedMappings);
     await player.close();
     await gm.close();
   });
@@ -133,6 +163,55 @@ async function itemIds(page: Page, actorId: string): Promise<string[]> {
     // @ts-expect-error Foundry global
     return [...game.actors.get(id).items].map((i: { id: string }) => i.id).sort();
   }, actorId);
+}
+
+const MAPPING_SETTINGS = [
+  "slugMappingsAncestry",
+  "slugMappingsHeritage",
+  "slugMappingsBackground",
+  "slugMappingsClass",
+  "slugMappingsFeat",
+  "slugMappingsEquipment",
+  "slugMappingsSpell",
+];
+
+/** Empties the GM's mapping tables, returning what they held. */
+async function clearMappings(page: Page): Promise<Record<string, unknown>> {
+  return page.evaluate(
+    async ({ keys, moduleId }) => {
+      const saved: Record<string, unknown> = {};
+      for (const key of keys) {
+        // @ts-expect-error Foundry global
+        saved[key] = game.settings.get(moduleId, key);
+        // @ts-expect-error Foundry global
+        await game.settings.set(moduleId, key, {});
+      }
+      return saved;
+    },
+    { keys: MAPPING_SETTINGS, moduleId: MODULE_ID }
+  );
+}
+
+async function restoreMappings(page: Page, saved: Record<string, unknown>): Promise<void> {
+  await page.evaluate(
+    async ({ values, moduleId }) => {
+      for (const [key, value] of Object.entries(values)) {
+        // @ts-expect-error Foundry global
+        await game.settings.set(moduleId, key, value);
+      }
+    },
+    { values: saved, moduleId: MODULE_ID }
+  );
+}
+
+async function linkOf(page: Page, actorId: string): Promise<string | undefined> {
+  return page.evaluate(
+    ({ id, moduleId }) => {
+      // @ts-expect-error Foundry global
+      return game.actors.get(id).getFlag(moduleId, "characterId") as string | undefined;
+    },
+    { id: actorId, moduleId: MODULE_ID }
+  );
 }
 
 async function setLink(page: Page, actorId: string, characterId: string): Promise<void> {
