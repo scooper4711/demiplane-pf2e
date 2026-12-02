@@ -26,7 +26,11 @@ describe("previewCharacter", () => {
   });
 
   it("refuses a character from another game", async () => {
-    const client = fakeClient(async () => ({ name: "Kara", engines: [], engineCacheIdsBySource: { common: [] } }));
+    const client = fakeClient(async () => ({
+      name: "Kara",
+      engines: [],
+      engineCacheIdsBySource: { common: [], "daggerheart-v1": [] },
+    }));
 
     expect(await previewCharacter(ID, "tok", client as never)).toEqual({
       found: false,

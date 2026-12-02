@@ -41,13 +41,20 @@ export const PF2E_ENGINE_SOURCE = "pathfinder2e-v2";
 export const NOT_PATHFINDER_MESSAGE =
   "That Demiplane character isn't a Pathfinder Second Edition character, so it can't be imported here.";
 
+/** Engine cache sources every Demiplane character carries, whatever its game. */
+const GAME_NEUTRAL_SOURCES = new Set(["common", "shared"]);
+
 /**
- * Whether a character read from Demiplane is a PF2e one. Only PF2e characters
- * carry the PF2e engine cache, so a bare character ID from another game is
- * caught here, before anything on the actor is replaced.
+ * Whether a character read from Demiplane may be a PF2e one. It is refused
+ * only when its engine cache names another game and nothing from Pathfinder,
+ * so a bare character ID from another game is caught before anything on the
+ * actor is replaced. A character with no game-specific cache yet (brand new,
+ * or saved in an older format) is let through, as it always was.
  */
 export function isPathfinderCharacter(engineCacheIdsBySource: Record<string, unknown> | undefined): boolean {
-  return engineCacheIdsBySource !== undefined && PF2E_ENGINE_SOURCE in engineCacheIdsBySource;
+  const sources = Object.keys(engineCacheIdsBySource ?? {});
+  if (sources.some((source) => source.startsWith("pathfinder2e"))) return true;
+  return sources.every((source) => GAME_NEUTRAL_SOURCES.has(source));
 }
 
 /** Compendium pack keys referenced across the importer. */

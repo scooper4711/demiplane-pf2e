@@ -79,8 +79,10 @@ The sync pause's release finds its token by value, not through the actor's
 `characterId` flag, so a Connect that removed the flag still clears its mark.
 
 Both `previewCharacter()` and the orchestrator's read refuse a character
-without the `pathfinder2e-v2` engine cache, so another game's character is
-caught before anything is replaced.
+whose engine cache names another game and no `pathfinder2e` source, so
+another game's character is caught before anything is replaced. One with
+only the game-neutral `common`/`shared` sources, or none, still imports:
+a new or older-format PF2e character may lack the PF2e cache.
 
 The sidebar import uses the same parser, token check and preview, and
 creates its actor only after the character was read. If the import still

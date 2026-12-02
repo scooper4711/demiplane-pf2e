@@ -251,9 +251,10 @@ describe("ImportOrchestrator", () => {
       {
         name: "character from another game",
         client: {
-          fetchCharacterData: vi
-            .fn()
-            .mockResolvedValue({ engines: DEFAULT_ENGINES, engineCacheIdsBySource: { common: [], shared: [] } }),
+          fetchCharacterData: vi.fn().mockResolvedValue({
+            engines: DEFAULT_ENGINES,
+            engineCacheIdsBySource: { common: [], shared: [], "daggerheart-v1": [] },
+          }),
         },
       },
     ];
