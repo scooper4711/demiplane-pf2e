@@ -21,3 +21,48 @@ validate → read → delete → create is structural, not a convention:
 Import issues, unmapped items and unresolved choices are reset only when the
 import succeeds. An aborted import records its error and shows "Nothing on the
 character was changed".
+
+## Token check and prompt
+
+`core/token-check.ts` `checkToken()` validates a token with a throwaway
+`DemiplaneClient` and returns a status with one plain sentence:
+`ok`, `missing`, `expired`, `rejected` (HTTP 401/403 or a JWT error),
+`unreachable` (no answer, or another HTTP status) or `error` (any other
+GraphQL error, shown verbatim).
+
+`ui/token-dialog.ts`:
+
+- `ensureWorkingToken()` checks the stored token. `ok` returns it;
+  `unreachable`/`error` toast and stop without touching the stored token;
+  anything else opens the prompt.
+- `requestToken(reason)` shows the reason, the instructions from
+  `ui/token-help.ts` and a password box, and loops until a pasted token
+  passes `checkToken` (then saves it to the client setting) or the user
+  closes the dialog.
+- `showTokenHelp()` shows the instructions alone; the settings link uses it.
+
+Connect, Update from Demiplane and the sidebar import call
+`ensureWorkingToken()`. Background pushes and conflict re-imports don't, so
+they never open a dialog during play.
+
+## Connect to Demiplane
+
+`ui/actor-context-menu.ts` adds the entry; `ui/connect-flow.ts` runs it:
+
+1. Ask for the address and parse it with `parseCharacterLinkInput` (bare ID
+   or a Demiplane address in any pasted form; other sites and other games
+   are refused). A bad paste reopens the dialog with the reason.
+2. Refuse if another actor holds that character.
+3. `ensureWorkingToken()`.
+4. `previewCharacter()` reads the name and level with a throwaway client.
+   "Character not found" becomes "Demiplane didn't find this character for
+   your account".
+5. Confirm. An actor with items gets a warning that everything is deleted,
+   listing the first items by name. Cancel is the default button.
+6. Re-check ownership and duplicates, set the `characterId` flag, and
+   import with `wipe: "all"`. An `aborted` import removes the flag again.
+   If the import throws, the flag is removed only when all original items
+   still exist; otherwise it stays so Update from Demiplane can finish.
+
+The sidebar import uses the same parser, token check and preview, and
+creates its actor only after the character was read.

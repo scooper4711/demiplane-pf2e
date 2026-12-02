@@ -17,7 +17,7 @@ boundary instead of scattering casts across call sites.
 
 ## Public surface
 
-`index.ts` is authoritative (64 names). Consume this package only through
+`index.ts` is authoritative (67 names). Consume this package only through
 the barrel — enforced by eleven `no-deep-imports-into-*` rules.
 
 | From              | Role                                                         | Names                                                                                                                                                                                                                                                                                                           |
@@ -29,6 +29,7 @@ the barrel — enforced by eleven `no-deep-imports-into-*` rules.
 | `engine-sig.ts`   | Stable engine-content signature for conflict checks          | `computeEngineSig`                                                                                                                                                                                                                                                                                              |
 | `debug-log.ts`    | Gated debug logging for import/export lifecycle              | `debugLog`                                                                                                                                                                                                                                                                                                      |
 | `token.ts`        | Raw API/JWT errors → user-facing messages                    | `toUserFacingSyncError`, `TOKEN_HELP_URL`, `NO_TOKEN_MESSAGE`                                                                                                                                                                                                                                                   |
+| `token-check.ts`  | Live token check with plain-language status                  | `checkToken`, `TokenCheck`, `TokenStatus`                                                                                                                                                                                                                                                                       |
 | `token-source.ts` | Credential flow: read setting, reconcile client just-in-time | `readConfiguredToken`, `syncClientToken`, `removeLegacyWorldToken`                                                                                                                                                                                                                                              |
 | `libwrapper.ts`   | Optional libWrapper adapter isolating the untyped global     | `getLibWrapper`, `registerWrapper`, `unregisterWrapper`, `WrappedFn`                                                                                                                                                                                                                                            |
 

@@ -23,16 +23,20 @@ globals. See [DESIGN §24](../../../docs/DESIGN.md#24-module-entrypoint-decompos
 exported: they are internal steps of the flows below, exercised directly
 by tests.
 
-| From            | Role                                                        | Names                                                                                                                                                      |
-| --------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sync-flows.ts` | Guarded import, manual export, conflict recovery + DI types | `importLinkedCharacter`, `exportLinkedCharacter`, `handlePushConflict`, `recoverStaleSyncPauses`, `ImportCharacterFn`, `ExportCharacterFn`, `SyncFlowDeps` |
+| From            | Role                                                        | Names                                                                                                                                                                                       |
+| --------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sync-flows.ts` | Guarded import, manual export, conflict recovery + DI types | `importLinkedCharacter`, `exportLinkedCharacter`, `handlePushConflict`, `recoverStaleSyncPauses`, `ImportCharacterFn`, `ExportCharacterFn`, `SyncFlowDeps`, `ImportFlowOptions`, `WipeMode` |
 
 ## How it works
 
 - `importLinkedCharacter` suspends the export pipeline, takes a sync
-  pause, wipes previously imported items (`deleteImportedItems`), runs the
-  `ImportOrchestrator`, then re-queues and toasts. Every step is guarded by
-  pause state, election, and write level.
+  pause, and runs the `ImportOrchestrator`. The wipe (`wipe: "imported"`
+  → `deleteImportedItems`, `wipe: "all"` → `deleteAllItems`) is handed to
+  the orchestrator as `beforeWrite`, so it runs only after the token was
+  accepted and the character was read. An aborted import (summary
+  `aborted`) keeps the actor's previous findings and toasts that nothing
+  was changed. Every step is guarded by pause state, election, and write
+  level.
 - `exportLinkedCharacter` flushes through `ExportManager` with the same
   guards; `handlePushConflict` recovers based on write level (re-import
   when session state already lives on Demiplane, warn-only at story mode

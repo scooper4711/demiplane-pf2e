@@ -30,10 +30,10 @@ and [DESIGN §6–§12](../../../docs/DESIGN.md#6-sequential-createembeddeddocum
 reached through the sub-package barrels (`shared/`, `character/`,
 `choices/`, `equipment/`, `spells/`), never through this one.
 
-| From              | Role                                                            | Names                 |
-| ----------------- | --------------------------------------------------------------- | --------------------- |
-| `orchestrator.ts` | Fetch engines, install ChoiceSet handling, build + run pipeline | `ImportOrchestrator`  |
-| `reconcile.ts`    | Actor-wipe step consumed by `flows/` before re-import           | `deleteImportedItems` |
+| From              | Role                                                            | Names                                   |
+| ----------------- | --------------------------------------------------------------- | --------------------------------------- |
+| `orchestrator.ts` | Fetch engines, install ChoiceSet handling, build + run pipeline | `ImportOrchestrator`                    |
+| `reconcile.ts`    | Actor-wipe step consumed by `flows/` before re-import           | `deleteImportedItems`, `deleteAllItems` |
 
 Internal (not exported): `phases.ts` (`ImportPhase`, `ImportContext`,
 and the seven phase implementations), `variant-check.ts` (orchestrator-only
@@ -41,7 +41,10 @@ helper).
 
 ## How it works
 
-- `ImportOrchestrator.importCharacter` fetches engines, stamps the
+- `ImportOrchestrator.importCharacter` validates the token and reads the
+  character first; on failure (or an empty engine list) it returns an
+  `aborted` summary before any actor write. After a successful read it
+  awaits the caller's `beforeWrite` (the flows' wipe), then stamps the
   `lastUpdated`/`engineSig` baseline, installs the `ChoiceSetHandler`
   monkey-patch, and drives the phases in order inside `try/finally`:
   lore → equipment prep → sequential ABC/class → grant resolution → batch
@@ -51,8 +54,10 @@ helper).
 - Grant-chain ordering is the reason for sequential phases: class features
   must exist before ancestry/feat evaluation (see ARCHITECTURE "Grant
   Chain Sequencing").
-- `deleteImportedItems` (used by `flows/` pre-import) removes only items
-  stamped `imported`, preserving user-added homebrew (DESIGN §15).
+- `deleteImportedItems` (used by `flows/` before an update) removes only
+  items stamped `imported`, preserving user-added homebrew (DESIGN §15).
+  `deleteAllItems` (connecting an existing PC) removes everything, after
+  the player confirmed it.
 
 ## Constraints
 
