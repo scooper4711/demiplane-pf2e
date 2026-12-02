@@ -7,6 +7,7 @@ import {
   registerTitlebarDot,
   registerDirectoryIcon,
   buildConnectToDemiplaneOption,
+  buildDisconnectFromDemiplaneOption,
   buildUpdateFromDemiplaneOption,
   canImportCharacters,
   onImportButtonClick,
@@ -18,13 +19,14 @@ import { ExportManager, HookManager } from "./export/index.js";
 import { registerDemiplaneMappingTemplates, registerMappingSyncHook } from "./mapping/index.js";
 import { reconcileDuplicateLink, registerSyncNotice, isWritingEnabled, WRITE_LEVEL_SETTING } from "./sync/index.js";
 import {
+  disconnectLinkedCharacter,
   exportLinkedCharacter,
   importLinkedCharacter,
   recoverStaleSyncPauses,
   handlePushConflict,
 } from "./flows/index.js";
 
-import type { ExportCharacterFn, ImportCharacterFn, SyncFlowDeps } from "./flows/index.js";
+import type { DisconnectCharacterFn, ExportCharacterFn, ImportCharacterFn, SyncFlowDeps } from "./flows/index.js";
 
 let client: DemiplaneClient;
 let importOrchestrator: ImportOrchestrator;
@@ -36,6 +38,7 @@ let hookManager: HookManager;
 const importFn: ImportCharacterFn = (actor, characterId, token, options) =>
   importLinkedCharacter(actor, characterId, token, flowDeps(), options);
 const exportFn: ExportCharacterFn = (actor) => exportLinkedCharacter(actor, flowDeps());
+const disconnectFn: DisconnectCharacterFn = (actor) => disconnectLinkedCharacter(actor, flowDeps());
 
 function flowDeps(): SyncFlowDeps {
   return { exportManager, importOrchestrator };
@@ -206,5 +209,9 @@ function showPreReleaseWarning(): Promise<void> {
 // application (not its markup) plus the mutable context menu entries.
 Hooks.on("getActorContextOptions", ((_directory: unknown, menuItems: unknown) => {
   if (!Array.isArray(menuItems)) return;
-  menuItems.push(buildUpdateFromDemiplaneOption(importFn), buildConnectToDemiplaneOption(importFn));
+  menuItems.push(
+    buildUpdateFromDemiplaneOption(importFn),
+    buildConnectToDemiplaneOption(importFn),
+    buildDisconnectFromDemiplaneOption(disconnectFn)
+  );
 }) as (...args: unknown[]) => void);

@@ -88,6 +88,20 @@ The sidebar import uses the same parser, token check and preview, and
 creates its actor only after the character was read. If the import still
 aborts, the placeholder actor is deleted.
 
+## Disconnect from Demiplane
+
+`ui/actor-context-menu.ts` adds the entry for linked actors (GMs and
+owners, grayed while a sync runs, like Update). After a confirmation it
+calls `flows/disconnect-flow.ts` `disconnectLinkedCharacter()`, which:
+
+1. Drops every change queued for the character (`ExportManager.discardPending`),
+   so a debounce can't push an edit after the link is gone.
+2. Removes the actor's link flags: the sync baseline, sync marks, issue
+   lists and choice picks first, `characterId` last. Item flags stay.
+
+The actor is then an ordinary unlinked actor, so Connect to Demiplane shows
+for it and warns that its items will be replaced.
+
 ## Imports run by players
 
 The mapping tables are world settings, which only a GM may change. When a

@@ -19,21 +19,21 @@ registration time.
 `index.ts` is authoritative (9 names) — one registration entry point per
 surface, all taking their flow collaborators as parameters:
 
-| From                       | Role                                                     | Names                                                             |
-| -------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------- |
-| `settings.ts`              | Module settings + settings-dialog UX                     | `registerSettings`                                                |
-| `module-api.ts`            | External `game.modules` API with guard notifications     | `registerModuleApi`                                               |
-| `demiplane-info-button.ts` | Sheet header button + full sync dialog                   | `registerDemiplaneInfoButton`                                     |
-| `character-link-input.ts`  | Pure UUID/URL parser (no Foundry deps)                   | — (consumed inside this package only)                             |
-| `directory-import.ts`      | Sidebar import flow (prompt, dedupe, create+link+import) | `canImportCharacters`, `onImportButtonClick`                      |
-| `directory-icon.ts`        | Actors-sidebar badge + click-through                     | `registerDirectoryIcon`                                           |
-| `actor-context-menu.ts`    | "Update from" / "Connect to Demiplane" context entries   | `buildUpdateFromDemiplaneOption`, `buildConnectToDemiplaneOption` |
-| `connect-flow.ts`          | Connect an unlinked PC: link, token, preview, confirm    | — (consumed inside this package only)                             |
-| `token-dialog.ts`          | Token prompt, `ensureWorkingToken`, help dialog          | — (consumed inside this package only)                             |
-| `token-help.ts`            | The one set of in-Foundry token instructions             | — (consumed inside this package only)                             |
-| `character-preview.ts`     | Read a character's name/level before writing anything    | — (consumed inside this package only)                             |
-| `html.ts`                  | `escapeHtml` for dialog markup                           | — (consumed inside this package only)                             |
-| `titlebar-dot.ts`          | Error indicator class on sheet titlebars                 | `registerTitlebarDot`                                             |
+| From                       | Role                                                                       | Names                                                                                                   |
+| -------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `settings.ts`              | Module settings + settings-dialog UX                                       | `registerSettings`                                                                                      |
+| `module-api.ts`            | External `game.modules` API with guard notifications                       | `registerModuleApi`                                                                                     |
+| `demiplane-info-button.ts` | Sheet header button + full sync dialog                                     | `registerDemiplaneInfoButton`                                                                           |
+| `character-link-input.ts`  | Pure UUID/URL parser (no Foundry deps)                                     | — (consumed inside this package only)                                                                   |
+| `directory-import.ts`      | Sidebar import flow (prompt, dedupe, create+link+import)                   | `canImportCharacters`, `onImportButtonClick`                                                            |
+| `directory-icon.ts`        | Actors-sidebar badge + click-through                                       | `registerDirectoryIcon`                                                                                 |
+| `actor-context-menu.ts`    | "Update from" / "Connect to" / "Disconnect from Demiplane" context entries | `buildUpdateFromDemiplaneOption`, `buildConnectToDemiplaneOption`, `buildDisconnectFromDemiplaneOption` |
+| `connect-flow.ts`          | Connect an unlinked PC: link, token, preview, confirm                      | — (consumed inside this package only)                                                                   |
+| `token-dialog.ts`          | Token prompt, `ensureWorkingToken`, help dialog                            | — (consumed inside this package only)                                                                   |
+| `token-help.ts`            | The one set of in-Foundry token instructions                               | — (consumed inside this package only)                                                                   |
+| `character-preview.ts`     | Read a character's name/level before writing anything                      | — (consumed inside this package only)                                                                   |
+| `html.ts`                  | `escapeHtml` for dialog markup                                             | — (consumed inside this package only)                                                                   |
+| `titlebar-dot.ts`          | Error indicator class on sheet titlebars                                   | `registerTitlebarDot`                                                                                   |
 
 ## How it works
 

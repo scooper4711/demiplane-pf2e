@@ -101,6 +101,10 @@ Once the actor exists and the player has ownership:
 
 That's it. The module fetches the latest version and applies the diff.
 
+### Disconnecting a Character
+
+To stop syncing an actor without losing anything on it, right-click it and choose **Disconnect from Demiplane**. Its items stay as they are, and changes no longer go to or come from Demiplane. To connect it again, use **Connect to Demiplane**: that replaces everything on the actor with the Demiplane character, and Foundry warns you first.
+
 ### Mapping Unknown Items (GM Only)
 
 Demiplane and Foundry don't always use the same name for the same thing, and Demiplane sometimes carries content the PF2e compendium lists under a different name. When the importer can't find a match, it skips the item and records it as an unresolved item rather than guessing. The **Demiplane Mapping** screen lets a GM teach the module those matches once, and every future import for every player picks them up automatically.

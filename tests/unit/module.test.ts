@@ -64,11 +64,15 @@ describe("module entrypoint", () => {
     expect(typeof onHook("getActorContextOptions")).toBe("function");
   });
 
-  it("adds the Update from and Connect to Demiplane context menu entries", () => {
+  it("adds the Update, Connect and Disconnect context menu entries", () => {
     const cb = onHook("getActorContextOptions");
     const items: Array<{ label: string }> = [];
     cb({}, items);
-    expect(items.map((item) => item.label)).toEqual(["Update from Demiplane", "Connect to Demiplane"]);
+    expect(items.map((item) => item.label)).toEqual([
+      "Update from Demiplane",
+      "Connect to Demiplane",
+      "Disconnect from Demiplane",
+    ]);
   });
 
   it("renders an Import Demiplane Character directory button for GMs", () => {

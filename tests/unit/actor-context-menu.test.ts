@@ -1,6 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { installFoundryMocks, createMockActor } from "./foundry-mocks.js";
-import { buildUpdateFromDemiplaneOption, canOpenSyncDialog } from "../../src/ui/actor-context-menu.js";
+import {
+  buildDisconnectContent,
+  buildDisconnectFromDemiplaneOption,
+  buildUpdateFromDemiplaneOption,
+  canOpenSyncDialog,
+} from "../../src/ui/actor-context-menu.js";
 import { MODULE_ID } from "../../src/core/types.js";
 
 // The token prompt is tested on its own; here it just yields a token or "".
@@ -168,6 +173,75 @@ describe("actor-context-menu", () => {
       // The menu confirms then delegates; start/completion/error toasts are the
       // shared importLinkedCharacter's job now.
       expect(importCharacter).toHaveBeenCalledWith(actor, CHARACTER_ID, TOKEN, { wipe: "imported" });
+    });
+  });
+
+  describe("disconnect option", () => {
+    it("shows for a linked actor and grays while syncing", () => {
+      const actor = linkedActor("a1");
+      actor.flags[MODULE_ID] = { characterId: CHARACTER_ID, syncActiveTokens: ["in-flight"] };
+      globalThis.game.actors.contents = [actor];
+      const option = buildDisconnectFromDemiplaneOption(vi.fn());
+
+      expect(option.label).toBe("Disconnect from Demiplane");
+      expect(option.visible(entryElement("a1"))).toBe(true);
+      expect(option.classes).toBe("demiplane-sync-disabled");
+    });
+
+    it("is hidden for an unlinked actor", () => {
+      const actor = linkedActor("a1");
+      actor.flags[MODULE_ID] = {};
+      globalThis.game.actors.contents = [actor];
+
+      expect(buildDisconnectFromDemiplaneOption(vi.fn()).visible(entryElement("a1"))).toBe(false);
+    });
+
+    it("does nothing while syncing", async () => {
+      const disconnect = vi.fn();
+      const actor = linkedActor("a1");
+      actor.flags[MODULE_ID] = { characterId: CHARACTER_ID, syncActiveTokens: ["in-flight"] };
+      globalThis.game.actors.contents = [actor];
+
+      await buildDisconnectFromDemiplaneOption(disconnect).onClick({}, entryElement("a1"));
+
+      expect(globalThis.foundry.applications.api.DialogV2.confirm).not.toHaveBeenCalled();
+      expect(disconnect).not.toHaveBeenCalled();
+    });
+
+    it.each([false, null])("keeps the link when the user answers %j", async (answer) => {
+      const disconnect = vi.fn();
+      globalThis.game.actors.contents = [linkedActor("a1")];
+      globalThis.foundry.applications.api.DialogV2.confirm.mockResolvedValue(answer);
+
+      await buildDisconnectFromDemiplaneOption(disconnect).onClick({}, entryElement("a1"));
+
+      expect(disconnect).not.toHaveBeenCalled();
+    });
+
+    it("disconnects after the user confirms, with Cancel as the default", async () => {
+      const disconnect = vi.fn().mockResolvedValue(undefined);
+      const actor = linkedActor("a1");
+      globalThis.game.actors.contents = [actor];
+      globalThis.foundry.applications.api.DialogV2.confirm.mockResolvedValue(true);
+
+      await buildDisconnectFromDemiplaneOption(disconnect).onClick({}, entryElement("a1"));
+
+      const dialog = globalThis.foundry.applications.api.DialogV2.confirm.mock.calls[0][0];
+      expect(dialog.no.default).toBe(true);
+      expect(disconnect).toHaveBeenCalledWith(actor);
+      expect(globalThis.ui.notifications.info).toHaveBeenCalledWith(expect.stringContaining("no longer connected"));
+    });
+
+    it("explains that items stay and that connecting again replaces them, escaping the name", () => {
+      const actor = linkedActor("a1");
+      actor.name = "<b>Kyra</b>";
+
+      const html = buildDisconnectContent(actor as never);
+
+      expect(html).toContain("&lt;b&gt;Kyra&lt;/b&gt;");
+      expect(html).not.toContain("<b>Kyra</b>");
+      expect(html).toContain("stays");
+      expect(html).toContain("replaces everything");
     });
   });
 });

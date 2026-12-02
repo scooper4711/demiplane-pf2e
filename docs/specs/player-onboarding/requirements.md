@@ -33,3 +33,8 @@ getting a token must be guided inside Foundry, in plain language.
 7. **Pathfinder only.** A character from another Demiplane game is refused
    after it is read and before anything on the actor changes, even when only
    its bare ID was pasted.
+8. **Disconnect.** A linked actor offers **Disconnect from Demiplane** to GMs
+   and its owners. After a confirmation (Cancel is the default) the actor
+   keeps all its items but is no longer linked: no pushes, queued or later,
+   and no imports. Connecting it again is an ordinary Connect, with its
+   warning that everything on the actor will be replaced.
