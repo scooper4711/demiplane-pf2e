@@ -252,7 +252,7 @@ function buildSyncIssuesSection(issues: string[]): string {
  * Demiplane names that didn't resolve to a compendium item. These are routine
  * and fixable through the mapping editor, so they are never flagged as an
  * error. A GM gets a button to open the editor directly; everyone else is told
- * their GM can fix the mapping.
+ * to ask their GM to map them and then update.
  */
 function buildUnmappedItemsSection(items: string[]): string {
   if (items.length === 0) return "";
@@ -272,7 +272,8 @@ function buildUnmappedItemsAction(): string {
         <i class="fa-solid fa-link" inert></i> Open mapping editor
       </button>`;
   }
-  return `<p class="hint">Your GM can map these to Foundry items so they import next time.</p>`;
+  return `<p class="hint">These have no Foundry match yet. Ask your GM to map them to Foundry items in the
+    Demiplane Mapping screen, then use <strong>Update from Demiplane</strong> to bring them in.</p>`;
 }
 
 /**

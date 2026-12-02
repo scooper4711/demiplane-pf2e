@@ -184,11 +184,29 @@ function notifyImportStarting(actor: Actor): void {
  * {@link notifyImportStarting} so every import bookends with a start and an end.
  */
 function notifyImportComplete(actor: Actor, summary: ImportSummary): void {
+  const unmatched = describeUnmatched(summary.unmapped.length);
   if (summary.errors.length > 0) {
-    ui.notifications.error(`Import of "${actor.name}" completed with errors: ${summary.errors.join("; ")}`);
+    ui.notifications.error(`Import of "${actor.name}" completed with errors: ${summary.errors.join("; ")}${unmatched}`);
     return;
   }
-  ui.notifications.info(`Import of "${actor.name}" complete — ${String(summary.itemsImported)} items.`);
+  ui.notifications.info(`Import of "${actor.name}" complete — ${String(summary.itemsImported)} items.${unmatched}`);
+}
+
+/**
+ * Says what to do about items that had no Foundry match. Only a GM can map
+ * them, so a player is told to ask, and both are told to update afterwards:
+ * a mapping takes effect on the next import.
+ */
+export function describeUnmatched(count: number): string {
+  if (count === 0) return "";
+  const items = count === 1 ? "1 item from Demiplane has" : `${String(count)} items from Demiplane have`;
+  if (game.user?.isGM) {
+    return ` ${items} no Foundry match yet. Map them in the Demiplane Mapping screen, then update again.`;
+  }
+  return (
+    ` ${items} no Foundry match yet. Ask your GM to map them, then update again.` +
+    " The Demiplane button on the character sheet lists them."
+  );
 }
 
 /**

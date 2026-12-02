@@ -109,6 +109,8 @@ To stop syncing an actor without losing anything on it, right-click it and choos
 
 Demiplane and Foundry don't always use the same name for the same thing, and Demiplane sometimes carries content the PF2e compendium lists under a different name. When the importer can't find a match, it skips the item and records it as an unresolved item rather than guessing. The **Demiplane Mapping** screen lets a GM teach the module those matches once, and every future import for every player picks them up automatically.
 
+Players see which of their items had no match: the import's completion message says how many, and the **Demiplane** button on the character sheet lists them. Only a GM can map them. Once the GM has, the player runs **Update from Demiplane** to bring them in.
+
 Open it from **Settings > Game Settings > Demiplane PF2e Sync > Demiplane Mapping** (visible to GMs only). You'll see the unresolved Demiplane names grouped by kind — equipment, feats, spells, ancestry, heritage, background, and class — along with which characters each one affects.
 
 To create a mapping:

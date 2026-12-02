@@ -119,6 +119,38 @@ describe("sync-flows", () => {
       );
     });
 
+    it.each([
+      { who: "a GM", user: { isGM: true }, expected: "Map them in the Demiplane Mapping screen, then update again." },
+      { who: "a player", user: { isGM: false }, expected: "Ask your GM to map them, then update again." },
+    ])("tells $who what to do about items with no Foundry match", async ({ user, expected }) => {
+      const { deps, importCharacter } = makeDeps();
+      globalThis.game.user = user;
+      importCharacter.mockResolvedValue(summary({ itemsImported: 7, unmapped: [{ kind: "feat", slug: "a" }] }));
+
+      await importLinkedCharacter(linkedActor(), CHARACTER_ID, TOKEN, deps);
+      await vi.runAllTimersAsync();
+
+      const message = globalThis.ui.notifications.info.mock.calls.at(-1)[0];
+      expect(message).toContain("1 item from Demiplane has no Foundry match yet.");
+      expect(message).toContain(expected);
+    });
+
+    it("counts several unmatched items in the plural", async () => {
+      const { deps, importCharacter } = makeDeps();
+      const unmapped = [
+        { kind: "feat", slug: "a" },
+        { kind: "spell", slug: "b" },
+      ];
+      importCharacter.mockResolvedValue(summary({ errors: ["boom"], unmapped }));
+
+      await importLinkedCharacter(linkedActor(), CHARACTER_ID, TOKEN, deps);
+      await vi.runAllTimersAsync();
+
+      expect(globalThis.ui.notifications.error).toHaveBeenCalledWith(
+        expect.stringContaining("2 items from Demiplane have no Foundry match yet.")
+      );
+    });
+
     it("toasts an error summary when the import reported problems", async () => {
       const { deps, importCharacter } = makeDeps();
       const actor = linkedActor();

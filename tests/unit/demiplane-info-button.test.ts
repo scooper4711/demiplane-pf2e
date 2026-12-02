@@ -137,7 +137,7 @@ describe("demiplane-info-button", () => {
   it("tells non-GM users their GM can fix the mapping", async () => {
     await showDemiplaneInfoDialog(actor as never, DEMI_UUID, importFn as never, exportFn as never);
     const opts = wait.mock.calls[0][0] as { content: string };
-    expect(opts.content).toContain("Your GM can map these");
+    expect(opts.content).toContain("Ask your GM to map them");
     expect(opts.content).not.toContain("demiplane-open-mapping");
   });
 
@@ -146,7 +146,7 @@ describe("demiplane-info-button", () => {
     await showDemiplaneInfoDialog(actor as never, DEMI_UUID, importFn as never, exportFn as never);
     const opts = wait.mock.calls[0][0] as { content: string };
     expect(opts.content).toContain("demiplane-open-mapping");
-    expect(opts.content).not.toContain("Your GM can map these");
+    expect(opts.content).not.toContain("Ask your GM to map them");
   });
 
   it("has no sanctification section: sanctification is an ordinary ChoiceSet now", async () => {
