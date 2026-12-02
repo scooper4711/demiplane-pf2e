@@ -4,8 +4,7 @@
  * no package may depend on ui. The composition root src/module.ts
  * is the sole importer. This barrel is the complete public surface.
  */
-export { buildUpdateFromDemiplaneOption } from "./actor-context-menu.js";
-export { CharacterLinkDialog } from "./character-link-dialog.js";
+export { buildConnectToDemiplaneOption, buildUpdateFromDemiplaneOption } from "./actor-context-menu.js";
 export { registerDemiplaneInfoButton } from "./demiplane-info-button.js";
 export { registerDirectoryIcon } from "./directory-icon.js";
 export { canImportCharacters, onImportButtonClick } from "./directory-import.js";

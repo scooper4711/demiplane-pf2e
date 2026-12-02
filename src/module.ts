@@ -3,10 +3,10 @@ import { MODULE_ID, debugLog, syncClientToken, removeLegacyWorldToken } from "./
 import { DemiplaneClient } from "@scooper4711/demiplane-api";
 import {
   registerSettings,
-  CharacterLinkDialog,
   registerDemiplaneInfoButton,
   registerTitlebarDot,
   registerDirectoryIcon,
+  buildConnectToDemiplaneOption,
   buildUpdateFromDemiplaneOption,
   canImportCharacters,
   onImportButtonClick,
@@ -68,7 +68,6 @@ async function initializeModule(): Promise<void> {
   // clobber unsynced local session state. See handlePushConflict.
   exportManager.setOnConflictHandler((actor) => handlePushConflict(actor, flowDeps()));
   hookManager = new HookManager(exportManager);
-  new CharacterLinkDialog(client);
 
   hookManager.register();
   registerSyncNotice();
@@ -207,5 +206,5 @@ function showPreReleaseWarning(): Promise<void> {
 // application (not its markup) plus the mutable context menu entries.
 Hooks.on("getActorContextOptions", ((_directory: unknown, menuItems: unknown) => {
   if (!Array.isArray(menuItems)) return;
-  menuItems.push(buildUpdateFromDemiplaneOption(importFn));
+  menuItems.push(buildUpdateFromDemiplaneOption(importFn), buildConnectToDemiplaneOption(importFn));
 }) as (...args: unknown[]) => void);

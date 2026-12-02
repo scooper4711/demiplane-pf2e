@@ -1,6 +1,7 @@
 import { MODULE_ID } from "../core/index.js";
 import type { ImportCharacterFn } from "../flows/index.js";
 import { isSyncActive } from "../sync/index.js";
+import { canConnectToDemiplane, connectActorToDemiplane } from "./connect-flow.js";
 import { escapeHtml } from "./html.js";
 import { ensureWorkingToken } from "./token-dialog.js";
 
@@ -80,4 +81,24 @@ export function buildUpdateFromDemiplaneOption(importCharacter: ImportCharacterF
     },
   };
   return option;
+}
+
+/**
+ * "Connect to Demiplane" for a player character that isn't linked yet, shown
+ * to its owners (players and GMs). See connect-flow.ts.
+ */
+export function buildConnectToDemiplaneOption(importCharacter: ImportCharacterFn): ActorContextOption {
+  return {
+    label: "Connect to Demiplane",
+    icon: `<i class="fas fa-link"></i>`,
+    visible: (li: HTMLElement) => {
+      const actor = actorForEntry(li);
+      return actor !== undefined && canConnectToDemiplane(actor, game.user);
+    },
+    onClick: async (_event: PointerEvent, li: HTMLElement) => {
+      const actor = actorForEntry(li);
+      if (!actor || !canConnectToDemiplane(actor, game.user)) return;
+      await connectActorToDemiplane(actor, importCharacter);
+    },
+  };
 }
