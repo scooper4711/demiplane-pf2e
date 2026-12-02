@@ -571,3 +571,21 @@
 #context-menu .context-item.demiplane-sync-disabled span::after {
   content: " (syncing…)";
 }
+
+/* Token prompt and "How to get your token" help: keep the steps readable and
+   make the reason (why the token is needed, or what went wrong) stand out. */
+.demiplane-token-dialog {
+  max-width: 520px;
+}
+
+.demiplane-token-dialog .demiplane-token-reason {
+  font-weight: bold;
+}
+
+.demiplane-token-dialog .demiplane-token-help ol {
+  padding-left: 1.5em;
+}
+
+.demiplane-token-dialog .demiplane-token-help li {
+  margin-bottom: 0.35em;
+}

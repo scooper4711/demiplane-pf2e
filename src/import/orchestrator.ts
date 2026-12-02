@@ -16,14 +16,17 @@
  * pipeline of `ImportPhase` objects (see ./phases.js) inside the try/finally.
  */
 
-import { normalizeBearerToken, type DemiplaneClient } from "@scooper4711/demiplane-api";
+import type { DemiplaneClient } from "@scooper4711/demiplane-api";
 import type { DemiplaneEngineEntry, ImportOptions, ImportSummary } from "../core/index.js";
 import {
   MODULE_ID,
   debugLog,
   toUserFacingSyncError,
   readConfiguredToken,
+  cleanToken,
   PF2E_ENGINE_SOURCE,
+  NOT_PATHFINDER_MESSAGE,
+  isPathfinderCharacter,
   computeEngineSig,
 } from "../core/index.js";
 
@@ -56,6 +59,29 @@ const CAMPAIGN_JOURNAL_TITLE = "Campaign";
  */
 const CAMPAIGN_NOTES_PATH = "system.details.biography.campaignNotes";
 
+/** A successfully read Demiplane character, as the import pipeline needs it. */
+interface FetchedCharacter {
+  engines: DemiplaneEngineEntry[];
+  updated: string | null;
+  cacheEngineIds: string[];
+}
+
+/**
+ * A `preCreateItem` hook that marks every item created on `actor` as imported.
+ * `updateSource` stamps the flag before persistence without triggering a second
+ * round of hooks. It exists at runtime but is not in the published types, hence
+ * the narrow cast (not a blanket `as never`).
+ */
+function stampImportedOnCreate(actor: Actor): (...args: unknown[]) => void {
+  return ((item: Item) => {
+    if (item.parent?.id !== actor.id) return;
+    // eslint-disable-next-line no-restricted-syntax -- `updateSource` exists at runtime but is not in the published Item type
+    (item as unknown as { updateSource: (data: Record<string, unknown>) => void }).updateSource({
+      [`flags.${MODULE_ID}.imported`]: true,
+    });
+  }) as (...args: unknown[]) => void;
+}
+
 export class ImportOrchestrator {
   private readonly client: DemiplaneClient | undefined;
 
@@ -70,7 +96,7 @@ export class ImportOrchestrator {
   }
 
   async importCharacter(actor: Actor, characterId: string, options: ImportOptions = {}): Promise<ImportSummary> {
-    const { token } = options;
+    const { token, beforeWrite } = options;
     const summary: ImportSummary = {
       itemsImported: 0,
       itemsSkipped: 0,
@@ -81,53 +107,74 @@ export class ImportOrchestrator {
     };
 
     const fetched = await this.fetchCharacterEngines(characterId, token, summary);
-    if (!fetched) return summary;
-    const { engines, updated, cacheEngineIds } = fetched;
+    if (!fetched) {
+      summary.aborted = true;
+      return summary;
+    }
+    // Only now, with the character safely read, may the caller clear the actor.
+    await beforeWrite?.();
+    await this.storeBaseline(actor, fetched);
+
+    // eslint-disable-next-line no-console -- single always-on log per pull
+    console.info(`${MODULE_ID} | Pulled character data from Demiplane (${characterId})`);
+
+    const handler = await this.runPipeline(actor, characterId, fetched, summary);
+    this.collectFindings(handler, fetched.engines, summary);
+
+    await actor.setFlag(MODULE_ID, "lastImportTimestamp", Date.now());
+    await this.importJournals(actor, characterId);
+    return summary;
+  }
+
+  /**
+   * Stores the conflict-detection baseline: Demiplane's `updated` timestamp and
+   * a snapshot of the engine content, so a later benign `updated` bump (e.g. the
+   * Demiplane sheet being open) isn't mistaken for a conflict.
+   */
+  private async storeBaseline(actor: Actor, fetched: FetchedCharacter): Promise<void> {
+    const { engines, updated } = fetched;
     if (updated) {
       await actor.setFlag(MODULE_ID, "lastUpdated", updated);
       debugLog(`[import] stored lastUpdated=${updated}`);
     } else {
       debugLog(`[import] character has no updated timestamp; leaving lastUpdated unchanged`);
     }
-    // Snapshot the imported engine content so a later benign `updated` bump
-    // (e.g. the Demiplane sheet being open) isn't mistaken for a conflict.
     await actor.setFlag(MODULE_ID, "engineSig", computeEngineSig(engines));
     debugLog(`[import] stored engineSig for ${engines.length} engines`);
+  }
 
-    // eslint-disable-next-line no-console -- single always-on log per pull
-    console.info(`${MODULE_ID} | Pulled character data from Demiplane (${characterId})`);
-
-    // ChoiceSet handling is per-import so concurrent imports of different actors
-    // don't share engines/overrides/fallbacks. The handler's prototype patch is
-    // ref-counted and routes by actor id.
+  /**
+   * Runs the ordered import phases with the ChoiceSet handler and the
+   * imported-flag hook installed, and returns the handler so its findings can
+   * be drained.
+   *
+   * ChoiceSet handling is per-import so concurrent imports of different actors
+   * don't share engines/overrides/fallbacks. The handler's prototype patch is
+   * ref-counted and routes by actor id.
+   */
+  private async runPipeline(
+    actor: Actor,
+    characterId: string,
+    fetched: FetchedCharacter,
+    summary: ImportSummary
+  ): Promise<ChoiceSetHandler> {
+    const { engines, cacheEngineIds } = fetched;
     const handler = new ChoiceSetHandler();
     // eslint-disable-next-line no-restricted-syntax -- Actor id is not in the published Actor type
     const actorId = (actor as unknown as { id: string }).id ?? characterId;
     handler.beginImport(actorId, actor.name as string | undefined);
     await this.prepareChoiceSetHandler(handler, actor, engines, cacheEngineIds);
-    const selectionData = buildSelectionData(engines);
-    const categorized = categorizeEngines(engines);
     const ctx: ImportContext = {
       engines,
       summary,
       choiceSetHandler: handler,
-      categorized,
-      selectionData,
+      categorized: categorizeEngines(engines),
+      selectionData: buildSelectionData(engines),
       grantResolvedSlugs: new Set(),
       cacheEngineIds,
     };
 
-    // `updateSource` stamps the flag before persistence without triggering a
-    // second round of hooks. It exists at runtime but is not in the published
-    // types, hence the narrow cast (not a blanket `as never`).
-    const importHookId = Hooks.on("preCreateItem", ((item: Item) => {
-      if (item.parent?.id !== actor.id) return;
-      // eslint-disable-next-line no-restricted-syntax -- `updateSource` exists at runtime but is not in the published Item type
-      (item as unknown as { updateSource: (data: Record<string, unknown>) => void }).updateSource({
-        [`flags.${MODULE_ID}.imported`]: true,
-      });
-    }) as (...args: unknown[]) => void);
-
+    const importHookId = Hooks.on("preCreateItem", stampImportedOnCreate(actor));
     try {
       handler.enable();
       for (const phase of this.buildPipeline()) {
@@ -138,28 +185,24 @@ export class ImportOrchestrator {
       handler.disable();
       handler.endImport();
     }
+    return handler;
+  }
 
-    // Surface any unresolved ChoiceSets (defaulted to a guess) as import issues
-    // so the GM can review and correct them on the actor sheet.
+  /**
+   * Adds what the import couldn't settle on its own to the summary: ChoiceSets
+   * that fell back to a guess (as issues, plus structured records for the sync
+   * dialog's dropdowns), and variant rules the character relies on that aren't
+   * enabled in the world (e.g. Gradual Ability Boosts, Mythic), which would
+   * otherwise silently drop content.
+   */
+  private collectFindings(handler: ChoiceSetHandler, engines: DemiplaneEngineEntry[], summary: ImportSummary): void {
     for (const fallback of handler.drainFallbacks()) {
       summary.errors.push(formatChoiceSetFallback(fallback));
     }
-
-    // Structured unresolved-choice records for the sync dialog's dropdowns.
-    // Drained here (not in a phase) because the handler accumulates them
-    // across the whole pipeline, exactly like the fallbacks above.
     summary.unresolvedChoices = handler.drainUnresolvedChoices();
-
-    // Flag variant rules the character relies on that aren't enabled in the
-    // Foundry world (e.g. Gradual Ability Boosts, Mythic), which would otherwise
-    // silently drop content.
     for (const issue of findVariantMismatches(engines, this.readVariantSettings())) {
       summary.errors.push(issue);
     }
-
-    await actor.setFlag(MODULE_ID, "lastImportTimestamp", Date.now());
-    await this.importJournals(actor, characterId);
-    return summary;
   }
 
   /**
@@ -216,7 +259,7 @@ export class ImportOrchestrator {
     characterId: string,
     token: string | undefined,
     summary: ImportSummary
-  ): Promise<{ engines: DemiplaneEngineEntry[]; updated: string | null; cacheEngineIds: string[] } | null> {
+  ): Promise<FetchedCharacter | null> {
     if (!this.client) {
       summary.errors.push("No Demiplane client configured");
       return null;
@@ -229,7 +272,7 @@ export class ImportOrchestrator {
     // reintroducing the import/push divergence this replaced. Normalize the
     // override to decide emptiness so a scheme-only value falls through to the
     // setting; setToken normalizes again (idempotent) for the actual credential.
-    const effectiveToken = normalizeBearerToken(token ?? "") || readConfiguredToken();
+    const effectiveToken = cleanToken(token ?? "") || readConfiguredToken();
     if (!effectiveToken) {
       summary.errors.push("No authentication token provided");
       return null;
@@ -241,7 +284,18 @@ export class ImportOrchestrator {
     this.client.setToken(effectiveToken);
 
     try {
+      // Check the token on its own first, so a bad token is reported as a token
+      // problem rather than as a missing character.
+      await this.client.validateToken();
       const character = await this.client.fetchCharacterData(characterId);
+      if (character.engines.length === 0) {
+        summary.errors.push(`Demiplane returned no data for character ${characterId}`);
+        return null;
+      }
+      if (!isPathfinderCharacter(character.engineCacheIdsBySource)) {
+        summary.errors.push(NOT_PATHFINDER_MESSAGE);
+        return null;
+      }
       const cacheEngineIds = character.engineCacheIdsBySource?.[PF2E_ENGINE_SOURCE] ?? [];
       return {
         // The library types engines as CharacterEngine[]; the importer works in

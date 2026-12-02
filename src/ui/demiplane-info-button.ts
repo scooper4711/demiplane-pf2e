@@ -1,6 +1,7 @@
 import type { DialogV2Button } from "@client/applications/api/dialog.mjs";
 import { MODULE_ID, formatUnmapped, DEMIPLANE_SHEET_BASE, KOFI_URL } from "../core/index.js";
-import type { ChoiceOverrides, ImportSummary, UnresolvedChoice } from "../core/index.js";
+import type { ChoiceOverrides, UnresolvedChoice } from "../core/index.js";
+import type { ExportCharacterFn, ImportCharacterFn } from "../flows/index.js";
 import {
   isWritingEnabled,
   isSyncActive,
@@ -15,17 +16,11 @@ import {
   shouldShowIndicator,
 } from "../sync/index.js";
 
+import { escapeHtml } from "./html.js";
+import { ensureWorkingToken } from "./token-dialog.js";
 import { localizeChoiceLabel } from "../import/choices/index.js";
 
 import { getDemiplaneMappingAppClass } from "../mapping/index.js";
-
-type ImportCharacterFn = (
-  actor: Actor,
-  characterId: string,
-  token: string,
-  options?: { wipe?: boolean }
-) => Promise<ImportSummary>;
-type ExportCharacterFn = (actor: Actor) => Promise<unknown>;
 
 /**
  * Registers a header button on linked actor sheets that opens
@@ -257,7 +252,7 @@ function buildSyncIssuesSection(issues: string[]): string {
  * Demiplane names that didn't resolve to a compendium item. These are routine
  * and fixable through the mapping editor, so they are never flagged as an
  * error. A GM gets a button to open the editor directly; everyone else is told
- * their GM can fix the mapping.
+ * to ask their GM to map them and then update.
  */
 function buildUnmappedItemsSection(items: string[]): string {
   if (items.length === 0) return "";
@@ -277,16 +272,8 @@ function buildUnmappedItemsAction(): string {
         <i class="fa-solid fa-link" inert></i> Open mapping editor
       </button>`;
   }
-  return `<p class="hint">Your GM can map these to Foundry items so they import next time.</p>`;
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
+  return `<p class="hint">These have no Foundry match yet. Ask your GM to map them to Foundry items in the
+    Demiplane Mapping screen, then use <strong>Update from Demiplane</strong> to bring them in.</p>`;
 }
 
 /**
@@ -446,13 +433,10 @@ function buildManualItemsSection(items: Array<{ name: string; type: string }>): 
 }
 
 async function performUpdate(actor: Actor, characterId: string, importCharacter: ImportCharacterFn): Promise<void> {
-  const token = game.settings.get(MODULE_ID, "demiplaneToken") as string;
-  if (!token) {
-    ui.notifications.error("No Demiplane token configured. Ask your GM to set it in module settings.");
-    return;
-  }
+  const token = await ensureWorkingToken();
+  if (!token) return;
 
   // Start ("importing, don't modify…") and completion/error toasts come from
   // importLinkedCharacter, shared by every import path.
-  await importCharacter(actor, characterId, token, { wipe: true });
+  await importCharacter(actor, characterId, token, { wipe: "imported" });
 }

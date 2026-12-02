@@ -139,7 +139,7 @@ test.describe("Module UI interactions", () => {
     await prompt.locator("button[data-action='ok']").click();
 
     // The invalid reference is reported and no actor is created.
-    await expect(page.locator("#notifications li.error")).toContainText("Invalid Demiplane character");
+    await expect(page.locator("#notifications li.error")).toContainText("doesn't look like a link");
   });
 
   test("settings token validation button validates the configured token", async () => {
@@ -149,14 +149,14 @@ test.describe("Module UI interactions", () => {
     await expect(validateButton).toBeVisible();
     await expect(validateButton).toContainText("Validate token");
 
-    // The seeded world stores the real Demiplane token (see seed.settings in
-    // foundry-test.config.json), so validating hits the live API and
-    // exercises the success path plus the result dialog.
+    // loginToWorld stores the real DEMIPLANE_TOKEN as this browser's token,
+    // so validating hits the live API and exercises the success path plus
+    // the result dialog.
     await validateButton.click();
 
     // The result dialog waits on a live API round-trip, so it gets a longer
     // cap than the other pure-DOM assertions in this suite.
-    const dialog = page.locator(".application.dialog", { hasText: "Demiplane authorization token" });
+    const dialog = page.locator(".application.dialog", { hasText: "Your Demiplane token" });
     await expect(dialog.locator(".window-title")).toContainText("Token validated", { timeout: 30_000 });
     await dialog.locator("button[data-action='ok']").click();
     await expect(dialog).toHaveCount(0);

@@ -42,10 +42,10 @@ All requests are standard GraphQL POST requests with `Content-Type: application/
 
 The API accepts an optional `Authorization: Bearer <token>` header. The token is a Hasura JWT obtained externally (e.g., from an authenticated browser session on `app.demiplane.com`).
 
-- **Read operations** (fetching public character data) work without authentication.
+- **Read operations** require a bearer token, and `demiplane_user_character` only returns characters owned by the token's account. As of November 2026 this applies even to characters in a campaign the account runs.
 - **Write operations** (`updateCharacterV2` mutation) require a valid bearer token.
 
-This module stores the token in a Foundry client setting (`demiplaneToken`). The `@scooper4711/demiplane-api` package handles token attachment via `DemiplaneClient.setToken()`.
+Each Foundry user stores their own token in a client-scoped setting (`demiplaneToken`, kept in that browser's localStorage). The `@scooper4711/demiplane-api` package handles token attachment via `DemiplaneClient.setToken()`.
 
 ### Character Data Model
 

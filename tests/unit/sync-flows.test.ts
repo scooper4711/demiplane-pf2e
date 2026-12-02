@@ -20,8 +20,23 @@ function summary(overrides = {}) {
   return { itemsImported: 3, itemsSkipped: 0, unmapped: [], unresolvedChoices: [], errors: [], log: [], ...overrides };
 }
 
+/**
+ * Stands in for the orchestrator: like the real one, it runs `beforeWrite`
+ * only after a successful read (a summary without `aborted`).
+ */
+function fakeImport(result = summary()) {
+  return async (_actor: unknown, _id: string, options: { beforeWrite?: () => Promise<void> }) => {
+    if (!result.aborted) await options.beforeWrite?.();
+    return result;
+  };
+}
+
+function importedItem(id: string) {
+  return { id, _id: id, name: `Item ${id}`, type: "feat", flags: { [MODULE_ID]: { imported: true } }, system: {} };
+}
+
 function makeDeps(overrides = {}) {
-  const importCharacter = vi.fn().mockResolvedValue(summary());
+  const importCharacter = vi.fn().mockImplementation(fakeImport());
   const exportManager = new ExportManager({});
   return {
     deps: { exportManager, importOrchestrator: { importCharacter }, ...overrides },
@@ -104,6 +119,38 @@ describe("sync-flows", () => {
       );
     });
 
+    it.each([
+      { who: "a GM", user: { isGM: true }, expected: "Map them in the Demiplane Mapping screen, then update again." },
+      { who: "a player", user: { isGM: false }, expected: "Ask your GM to map them, then update again." },
+    ])("tells $who what to do about items with no Foundry match", async ({ user, expected }) => {
+      const { deps, importCharacter } = makeDeps();
+      globalThis.game.user = user;
+      importCharacter.mockResolvedValue(summary({ itemsImported: 7, unmapped: [{ kind: "feat", slug: "a" }] }));
+
+      await importLinkedCharacter(linkedActor(), CHARACTER_ID, TOKEN, deps);
+      await vi.runAllTimersAsync();
+
+      const message = globalThis.ui.notifications.info.mock.calls.at(-1)[0];
+      expect(message).toContain("1 item from Demiplane has no Foundry match yet.");
+      expect(message).toContain(expected);
+    });
+
+    it("counts several unmatched items in the plural", async () => {
+      const { deps, importCharacter } = makeDeps();
+      const unmapped = [
+        { kind: "feat", slug: "a" },
+        { kind: "spell", slug: "b" },
+      ];
+      importCharacter.mockResolvedValue(summary({ errors: ["boom"], unmapped }));
+
+      await importLinkedCharacter(linkedActor(), CHARACTER_ID, TOKEN, deps);
+      await vi.runAllTimersAsync();
+
+      expect(globalThis.ui.notifications.error).toHaveBeenCalledWith(
+        expect.stringContaining("2 items from Demiplane have no Foundry match yet.")
+      );
+    });
+
     it("toasts an error summary when the import reported problems", async () => {
       const { deps, importCharacter } = makeDeps();
       const actor = linkedActor();
@@ -150,7 +197,7 @@ describe("sync-flows", () => {
       actor.flags[MODULE_ID] = { characterId: CHARACTER_ID };
       actor.system.build.languages = { granted: [] };
 
-      await importLinkedCharacter(actor, CHARACTER_ID, TOKEN, deps, { wipe: true });
+      await importLinkedCharacter(actor, CHARACTER_ID, TOKEN, deps, { wipe: "imported" });
 
       expect(importCharacter).toHaveBeenCalledTimes(1);
       expect(actor.deleteEmbeddedDocuments).toHaveBeenCalledWith("Item", ["old-1"]);
@@ -161,11 +208,47 @@ describe("sync-flows", () => {
       const actor = linkedActor();
       actor.deleteEmbeddedDocuments = vi.fn().mockRejectedValueOnce(new Error("nope"));
 
-      await importLinkedCharacter(actor, CHARACTER_ID, TOKEN, deps, { wipe: true });
+      await importLinkedCharacter(actor, CHARACTER_ID, TOKEN, deps, { wipe: "imported" });
 
       expect(importCharacter).toHaveBeenCalledTimes(1);
       await vi.runAllTimersAsync();
       expect(isSyncActive(actor)).toBe(false);
+    });
+
+    it("deletes nothing and keeps prior findings when the read fails", async () => {
+      const aborted = summary({ aborted: true, itemsImported: 0, errors: ["Demiplane rejected your token."] });
+      const { deps } = makeDeps();
+      deps.importOrchestrator.importCharacter = vi.fn().mockImplementation(fakeImport(aborted));
+      const actor = createMockActor({ name: "Valeros", items: [importedItem("keep-1")] });
+      actor.flags[MODULE_ID] = { characterId: CHARACTER_ID };
+
+      await importLinkedCharacter(actor, CHARACTER_ID, TOKEN, deps, { wipe: "all" });
+
+      expect(actor.deleteEmbeddedDocuments).not.toHaveBeenCalled();
+      expect(actor.setFlag).not.toHaveBeenCalledWith(MODULE_ID, "unmappedSlugs", expect.anything());
+      expect(globalThis.ui.notifications.error).toHaveBeenCalledWith(
+        expect.stringContaining("Nothing on the character was changed")
+      );
+    });
+
+    it("wipes every item, including hand-added ones, for a full replace", async () => {
+      const { deps } = makeDeps();
+      const handAdded = { ...importedItem("hand-1"), flags: {} };
+      const actor = createMockActor({ name: "Valeros", items: [importedItem("old-1"), handAdded] });
+      actor.flags[MODULE_ID] = { characterId: CHARACTER_ID };
+
+      await importLinkedCharacter(actor, CHARACTER_ID, TOKEN, deps, { wipe: "all" });
+
+      expect(actor.deleteEmbeddedDocuments).toHaveBeenCalledWith("Item", ["old-1", "hand-1"]);
+    });
+
+    it("stops a full replace when the delete fails", async () => {
+      const { deps } = makeDeps();
+      const actor = createMockActor({ name: "Valeros", items: [importedItem("old-1")] });
+      actor.flags[MODULE_ID] = { characterId: CHARACTER_ID };
+      actor.deleteEmbeddedDocuments = vi.fn().mockRejectedValueOnce(new Error("nope"));
+
+      await expect(importLinkedCharacter(actor, CHARACTER_ID, TOKEN, deps, { wipe: "all" })).rejects.toThrow("nope");
     });
 
     it("releases the sync pause and resumes even when the import throws", async () => {
@@ -328,7 +411,10 @@ describe("sync-flows", () => {
 
       await reimportActorOnConflict(actor, deps);
 
-      expect(importCharacter).toHaveBeenCalledWith(actor, CHARACTER_ID, { token: TOKEN });
+      expect(importCharacter).toHaveBeenCalledWith(actor, CHARACTER_ID, {
+        token: TOKEN,
+        beforeWrite: expect.any(Function),
+      });
       // The conflict reason is a warn; the import start/complete toasts (info)
       // come from importLinkedCharacter.
       expect(globalThis.ui.notifications.warn).toHaveBeenCalledWith(expect.stringContaining("re-importing to stay"));
@@ -353,7 +439,10 @@ describe("sync-flows", () => {
 
       // Session info is already on Demiplane at this tier, so a re-import is safe
       // and keeps both sides consistent.
-      expect(importCharacter).toHaveBeenCalledWith(actor, CHARACTER_ID, { token: TOKEN });
+      expect(importCharacter).toHaveBeenCalledWith(actor, CHARACTER_ID, {
+        token: TOKEN,
+        beforeWrite: expect.any(Function),
+      });
       expect(globalThis.ui.notifications.warn).toHaveBeenCalledWith(expect.stringContaining("re-importing to stay"));
       await vi.runAllTimersAsync();
     });

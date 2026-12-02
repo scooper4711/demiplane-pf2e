@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { deleteImportedItems } from "../../src/import/reconcile.js";
+import { deleteAllItems, deleteImportedItems } from "../../src/import/reconcile.js";
 import { MODULE_ID } from "../../src/core/types.js";
 import { createMockActor } from "./foundry-mocks.js";
 
@@ -107,6 +107,24 @@ describe("reconcile", () => {
 
       expect(result).toBe(1);
       expect(actor.deleteEmbeddedDocuments).toHaveBeenCalledWith("Item", ["item-1"]);
+    });
+  });
+
+  describe("deleteAllItems", () => {
+    it("deletes imported and hand-added items alike", async () => {
+      const actor = createMockActor({
+        items: [createMockItem("a", "Imported", { imported: true }), createMockItem("b", "Hand-added")],
+      });
+
+      expect(await deleteAllItems(actor as never)).toBe(2);
+      expect(actor.deleteEmbeddedDocuments).toHaveBeenCalledWith("Item", ["a", "b"]);
+    });
+
+    it("does nothing for an empty actor", async () => {
+      const actor = createMockActor({ items: [] });
+
+      expect(await deleteAllItems(actor as never)).toBe(0);
+      expect(actor.deleteEmbeddedDocuments).not.toHaveBeenCalled();
     });
   });
 });

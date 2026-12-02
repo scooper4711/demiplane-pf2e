@@ -6,6 +6,7 @@ import {
   disableSceneCanvas,
   ensureModuleActive as activateModule,
   joinAsGamemaster,
+  joinAsPlayer,
   setSetting,
   startCoverage,
   testBaseUrl,
@@ -75,6 +76,19 @@ export async function loginAsGamemasterWithCanvas(page: Page): Promise<void> {
 }
 
 /**
+ * Joins the seeded world as its test player, with this browser's own
+ * Demiplane token stored the way a real player would have it. The scene
+ * canvas stays on: PF2e's directory context menu needs it (see
+ * loginAsGamemasterWithCanvas).
+ */
+export async function loginAsPlayer(page: Page): Promise<void> {
+  await startCoverage(page);
+  await page.goto(`${testBaseUrl()}/join`, { waitUntil: "domcontentloaded", timeout: 30_000 });
+  await joinAsPlayer(page);
+  await storeBrowserToken(page);
+}
+
+/**
  * Joins the seeded world as its Gamemaster (the kit's seeder already enabled
  * the module) and confirms the module is active, enabling it if a world was
  * seeded without it.
@@ -84,6 +98,17 @@ async function loginToWorld(page: Page): Promise<void> {
   await page.goto(`${testBaseUrl()}/join`, { waitUntil: "domcontentloaded", timeout: 30_000 });
   await joinAsGamemaster(page);
   await ensureModuleActive(page);
+  await storeBrowserToken(page);
+}
+
+/**
+ * Stores DEMIPLANE_TOKEN as this browser's own token. The token is a
+ * client-scoped setting (localStorage), so it can't be seeded into the world;
+ * every test page sets it after joining instead.
+ */
+async function storeBrowserToken(page: Page): Promise<void> {
+  const token = process.env.DEMIPLANE_TOKEN;
+  if (token) await setSetting(page, MODULE_ID, "demiplaneToken", token);
 }
 
 /**

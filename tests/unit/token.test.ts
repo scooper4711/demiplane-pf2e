@@ -13,9 +13,15 @@ describe("toUserFacingTokenError", () => {
     expect(toUserFacingTokenError(new Error("GraphQL: JWTExpired"))).toContain("token has expired");
   });
 
+  it("calls a mangled token rejected, not expired", () => {
+    expect(toUserFacingTokenError("Could not verify JWT: JWSError JWSInvalidSignature")).toContain(
+      "rejected your token"
+    );
+  });
+
   it("translates rejected-token failures", () => {
-    expect(toUserFacingTokenError(new Error("GraphQL errors: invalid JWT"))).toContain("rejected the token");
-    expect(toUserFacingTokenError("request failed with status 401 Unauthorized")).toContain("rejected the token");
+    expect(toUserFacingTokenError(new Error("GraphQL errors: invalid JWT"))).toContain("rejected your token");
+    expect(toUserFacingTokenError("request failed with status 401 Unauthorized")).toContain("rejected your token");
   });
 
   it("returns null for unrelated errors", () => {
@@ -35,6 +41,6 @@ describe("toUserFacingSyncError", () => {
 
   it("points at the help URL's settings location", () => {
     expect(TOKEN_HELP_URL).toContain("getting-the-demiplane-token");
-    expect(toUserFacingSyncError(new Error("Jwt expired"))).toContain("Demiplane Authorization Token");
+    expect(toUserFacingSyncError(new Error("Jwt expired"))).toContain("Your Demiplane Token");
   });
 });

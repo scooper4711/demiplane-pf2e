@@ -64,8 +64,17 @@ export async function setMapping(kind: SlugKind, slug: string, mapping: SlugMapp
  */
 export async function recordResolvedMapping(kind: SlugKind, slug: string, mapping: SlugMapping): Promise<void> {
   if (getMapping(kind, slug)) return;
-  await setMapping(kind, slug, mapping);
-  debugLog(`[slug-mapping] recorded auto-resolved ${kind} "${slug}" → ${mapping.uuid}`);
+  // The mappings are world settings, which only a GM may change. A player
+  // importing their own character still resolves the item; it just isn't
+  // remembered until a GM's import finds it too.
+  if (!game.user?.can("SETTINGS_MODIFY")) return;
+  try {
+    await setMapping(kind, slug, mapping);
+    debugLog(`[slug-mapping] recorded auto-resolved ${kind} "${slug}" → ${mapping.uuid}`);
+  } catch (error) {
+    // Recording is a convenience; it must never stop an import.
+    console.warn(`${MODULE_ID} | Could not record the ${kind} mapping for "${slug}":`, error);
+  }
 }
 
 export async function clearMapping(kind: SlugKind, slug: string): Promise<void> {

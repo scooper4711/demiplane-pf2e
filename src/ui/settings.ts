@@ -1,5 +1,6 @@
 import { MODULE_ID, TOKEN_HELP_URL, toUserFacingSyncError } from "../core/index.js";
 import { DemiplaneClient, normalizeBearerToken } from "@scooper4711/demiplane-api";
+import { showTokenHelp } from "./token-dialog.js";
 import { registerSlugMappingSettings, getDemiplaneMappingAppClass } from "../mapping/index.js";
 
 import {
@@ -30,12 +31,18 @@ export function registerSettings(): void {
     default: DEFAULT_WRITE_LEVEL,
   });
 
+  // Each player enters their own token: Demiplane only serves a character to
+  // the account that owns it. Client scope keeps the token in this browser's
+  // localStorage; world- and user-scope Setting documents are sent to every
+  // connected client, which would expose one player's token to the others.
   game.settings.register(MODULE_ID, "demiplaneToken", {
-    name: "Demiplane Authorization Token",
+    name: "Your Demiplane Token",
     // Plain text: Foundry escapes hint strings, so markup here would show as
     // source. The how-to link is appended live by enhanceTokenHint below.
-    hint: "Token used for Demiplane API requests. Only the GM can enter or change this value.",
-    scope: "world",
+    hint:
+      "Your own Demiplane token, used to import and sync the characters you own on Demiplane. " +
+      "Stored only in this browser; enter it again on each browser you play from.",
+    scope: "client",
     config: true,
     type: String,
     default: "",
@@ -61,23 +68,13 @@ export function registerSettings(): void {
   });
 
   Hooks.on("renderSettingsConfig", ((_app: unknown, html: SettingsHtml) => {
-    hideTokenSettingFromPlayers(html);
     addTokenValidationButton(html);
     enhanceTokenHint(html);
     enhanceWriteLevelHint(html);
   }) as (...args: unknown[]) => void);
 }
 
-function hideTokenSettingFromPlayers(html: SettingsHtml): void {
-  if (game.user?.isGM) return;
-
-  const tokenSetting = findTokenSetting(html);
-  tokenSetting?.remove();
-}
-
 function addTokenValidationButton(html: SettingsHtml): void {
-  if (!game.user?.isGM) return;
-
   const tokenSetting = findTokenSetting(html);
   if (!tokenSetting || tokenSetting.querySelector(".demiplane-token-validation")) return;
 
@@ -87,7 +84,7 @@ function addTokenValidationButton(html: SettingsHtml): void {
   button.innerHTML = '<i class="fas fa-check-circle" inert></i> Validate token';
   button.addEventListener("click", () => {
     // Validate the value currently in the input, not the saved setting, so the
-    // GM can paste a new token and validate it before clicking Save.
+    // user can paste a new token and validate it before clicking Save.
     const input = tokenSetting.querySelector<HTMLInputElement>(`input[name="${MODULE_ID}.demiplaneToken"]`);
     const token = input?.value ?? (game.settings.get(MODULE_ID, "demiplaneToken") as string);
     void validateDemiplaneToken(token);
@@ -103,10 +100,9 @@ function findTokenSetting(html: SettingsHtml): HTMLElement | null {
 /**
  * Appends a "How to get your token" link to the token hint. Done in the DOM —
  * not in the registered hint string, which Foundry escapes — so non-technical
- * GMs are one click from the README instructions.
+ * users are one click from the README instructions.
  */
 function enhanceTokenHint(html: SettingsHtml): void {
-  if (!game.user?.isGM) return;
   const tokenSetting = findTokenSetting(html);
   if (!tokenSetting) return;
   const hint = tokenSetting.querySelector(".hint, .notes, p.hint") as HTMLElement | null;
@@ -122,6 +118,12 @@ function enhanceTokenHint(html: SettingsHtml): void {
   link.target = "_blank";
   link.rel = "noopener";
   link.textContent = "How to get your token";
+  // Open the same steps the token prompt shows, inside Foundry. The README link
+  // stays as the href for a middle-click or a new tab.
+  link.addEventListener?.("click", (event: Event) => {
+    event.preventDefault();
+    void showTokenHelp();
+  });
   if (typeof doc.createTextNode === "function") hint.appendChild(doc.createTextNode(" "));
   hint.appendChild(link);
   hint.dataset.tokenHelpEnhanced = "true";
@@ -178,7 +180,7 @@ async function validateDemiplaneToken(token: string): Promise<void> {
   // Normalize to decide emptiness (a scheme-only paste counts as "no token");
   // setToken normalizes again for the value it actually stores.
   if (!normalizeBearerToken(token)) {
-    await showTokenValidationDialog("No token entered", "Enter a Demiplane authorization token before validating.");
+    await showTokenValidationDialog("No token entered", "Enter your Demiplane token before validating.");
     return;
   }
 
@@ -187,10 +189,7 @@ async function validateDemiplaneToken(token: string): Promise<void> {
 
   try {
     await client.validateToken();
-    await showTokenValidationDialog(
-      "Token validated",
-      "The Demiplane authorization token is valid and was accepted by the API."
-    );
+    await showTokenValidationDialog("Token validated", "Your Demiplane token is valid and was accepted by the API.");
   } catch (error) {
     await showTokenValidationDialog(
       "Token rejected",

@@ -4,7 +4,7 @@
  * Cross-direction orchestration lives in flows/ (above this package).
  * This barrel is the complete public surface.
  */
-export { findActorLinkedTo, reconcileDuplicateLink } from "./actor-link.js";
+export { findActorLinkedTo, getLinkedCharacterId, reconcileDuplicateLink } from "./actor-link.js";
 export { isClientElectedWriter } from "./sync-election.js";
 export {
   ISSUES_CHANGED_EVENT,
@@ -21,6 +21,7 @@ export {
   markConflictNotified,
   removeChoiceOverride,
   resetImportIssues,
+  clearAllIssues,
   setChoiceOverride,
   setUnmappedSlugs,
   setUnresolvedChoices,

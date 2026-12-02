@@ -17,7 +17,7 @@ boundary instead of scattering casts across call sites.
 
 ## Public surface
 
-`index.ts` is authoritative (64 names). Consume this package only through
+`index.ts` is authoritative (67 names). Consume this package only through
 the barrel — enforced by eleven `no-deep-imports-into-*` rules.
 
 | From              | Role                                                         | Names                                                                                                                                                                                                                                                                                                           |
@@ -28,8 +28,9 @@ the barrel — enforced by eleven `no-deep-imports-into-*` rules.
 | `pf2e-types.ts`   | PF2e `system`-shape seams (single cast boundary)             | `characterSystem`, `itemSystem`, `documentSystem`, `toPlainData`, `sourceRules`, `itemSourceId`, `compendiumSource`, `pf2eLanguages`, `pf2ePredicate`, `builtinRuleElement`, `localizeLanguage`, `actorNaturalSize`, `Pf2eItemSystem`, `Pf2eSize`, `Pf2eSpellSlotRank` (+ `Pf2e*` shape interfaces)             |
 | `engine-sig.ts`   | Stable engine-content signature for conflict checks          | `computeEngineSig`                                                                                                                                                                                                                                                                                              |
 | `debug-log.ts`    | Gated debug logging for import/export lifecycle              | `debugLog`                                                                                                                                                                                                                                                                                                      |
-| `token.ts`        | Raw API/JWT errors → user-facing messages                    | `toUserFacingSyncError`, `TOKEN_HELP_URL`                                                                                                                                                                                                                                                                       |
-| `token-source.ts` | Credential flow: read setting, reconcile client just-in-time | `readConfiguredToken`, `syncClientToken`                                                                                                                                                                                                                                                                        |
+| `token.ts`        | Raw API/JWT errors → user-facing messages                    | `toUserFacingSyncError`, `TOKEN_HELP_URL`, `NO_TOKEN_MESSAGE`                                                                                                                                                                                                                                                   |
+| `token-check.ts`  | Live token check with plain-language status                  | `checkToken`, `TokenCheck`, `TokenStatus`                                                                                                                                                                                                                                                                       |
+| `token-source.ts` | Credential flow: read setting, reconcile client just-in-time | `readConfiguredToken`, `syncClientToken`, `removeLegacyWorldToken`                                                                                                                                                                                                                                              |
 | `libwrapper.ts`   | Optional libWrapper adapter isolating the untyped global     | `getLibWrapper`, `registerWrapper`, `unregisterWrapper`, `WrappedFn`                                                                                                                                                                                                                                            |
 
 ## How it works
@@ -42,7 +43,9 @@ independent leaves by design. The two files with behavior worth noting:
   and never cast. If a new system shape is needed, the accessor is added
   here, not at the call site.
 - `token-source.ts` reconciles the API client's token just-in-time from
-  the `demiplaneToken` setting, so import and push never depend on
+  the client-scoped `demiplaneToken` setting (each user's own token, in
+  their own browser), and on the GM's client removes the shared world
+  token older versions stored, so import and push never depend on
   `module.ts` having seeded the client first.
 
 ## Constraints

@@ -1,13 +1,14 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { installFoundryMocks, createMockActor } from "./foundry-mocks.js";
-import {
-  buildImportPromptContent,
-  canImportCharacters,
-  extractCharacterId,
-  onImportButtonClick,
-} from "../../src/ui/directory-import.js";
+import { buildImportPromptContent, canImportCharacters, onImportButtonClick } from "../../src/ui/directory-import.js";
 import { DEMIPLANE_SHEET_BASE } from "../../src/core/config.js";
 import { MODULE_ID } from "../../src/core/types.js";
+
+// The token prompt is tested on its own; here it just yields a token or "".
+const tokenPrompt = vi.hoisted(() => ({ ensureWorkingToken: vi.fn() }));
+vi.mock("../../src/ui/token-dialog.js", () => tokenPrompt);
+const preview = vi.hoisted(() => ({ previewCharacter: vi.fn() }));
+vi.mock("../../src/ui/character-preview.js", () => preview);
 
 const UUID = "123e4567-e89b-12d3-a456-426614174000";
 const TOKEN = "token-abc";
@@ -28,24 +29,6 @@ describe("directory-import", () => {
     installFoundryMocks();
     globalThis.foundry.applications.api.DialogV2 = { input: vi.fn() };
     globalThis.Actor.create = vi.fn();
-  });
-
-  describe("extractCharacterId", () => {
-    it("extracts a bare UUID", () => {
-      expect(extractCharacterId(UUID)).toBe(UUID);
-    });
-
-    it("extracts a UUID embedded in a Demiplane URL", () => {
-      expect(extractCharacterId(`${DEMIPLANE_SHEET_BASE}/character/${UUID}?foo=bar`)).toBe(UUID);
-    });
-
-    it("is case-insensitive", () => {
-      expect(extractCharacterId(UUID.toUpperCase())).toBe(UUID.toUpperCase());
-    });
-
-    it.each(["", "not-a-uuid", "123", "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"])("returns null for %j", (input) => {
-      expect(extractCharacterId(input)).toBeNull();
-    });
   });
 
   describe("buildImportPromptContent", () => {
@@ -91,7 +74,9 @@ describe("directory-import", () => {
 
       await onImportButtonClick(importCharacter);
 
-      expect(globalThis.ui.notifications.error).toHaveBeenCalledWith("Invalid Demiplane character UUID or URL.");
+      expect(globalThis.ui.notifications.error).toHaveBeenCalledWith(
+        expect.stringContaining("doesn't look like a link")
+      );
       expect(importCharacter).not.toHaveBeenCalled();
     });
 
@@ -106,23 +91,37 @@ describe("directory-import", () => {
       expect(importCharacter).not.toHaveBeenCalled();
     });
 
-    it("reports a missing token", async () => {
+    it("creates nothing when no working token was given", async () => {
       const importCharacter = vi.fn();
       dialogInput({ characterRef: UUID });
       globalThis.game.actors.contents = [];
+      tokenPrompt.ensureWorkingToken.mockResolvedValue("");
 
       await onImportButtonClick(importCharacter);
 
-      expect(globalThis.ui.notifications.error).toHaveBeenCalledWith(
-        "No Demiplane token configured. Set it in module settings."
-      );
+      expect(globalThis.Actor.create).not.toHaveBeenCalled();
+      expect(importCharacter).not.toHaveBeenCalled();
+    });
+
+    it("creates nothing when the character can't be read", async () => {
+      const importCharacter = vi.fn();
+      dialogInput({ characterRef: UUID });
+      globalThis.game.actors.contents = [];
+      tokenPrompt.ensureWorkingToken.mockResolvedValue(TOKEN);
+      preview.previewCharacter.mockResolvedValue({ found: false, message: "not yours" });
+
+      await onImportButtonClick(importCharacter);
+
+      expect(globalThis.ui.notifications.error).toHaveBeenCalledWith("not yours");
+      expect(globalThis.Actor.create).not.toHaveBeenCalled();
     });
 
     it("returns silently when actor creation fails", async () => {
       const importCharacter = vi.fn();
       dialogInput({ characterRef: UUID });
       globalThis.game.actors.contents = [];
-      await globalThis.game.settings.set(MODULE_ID, "demiplaneToken", TOKEN);
+      tokenPrompt.ensureWorkingToken.mockResolvedValue(TOKEN);
+      preview.previewCharacter.mockResolvedValue({ found: true, name: "Valeros", level: 5 });
       globalThis.Actor.create.mockResolvedValue(null);
 
       await onImportButtonClick(importCharacter);
@@ -134,7 +133,8 @@ describe("directory-import", () => {
       const importCharacter = vi.fn().mockResolvedValue(summary({ itemsImported: 5 }));
       dialogInput({ characterRef: `  ${UUID}  ` });
       globalThis.game.actors.contents = [];
-      await globalThis.game.settings.set(MODULE_ID, "demiplaneToken", TOKEN);
+      tokenPrompt.ensureWorkingToken.mockResolvedValue(TOKEN);
+      preview.previewCharacter.mockResolvedValue({ found: true, name: "Valeros", level: 5 });
       const actor = createMockActor({ name: "Importing..." });
       globalThis.Actor.create.mockResolvedValue(actor);
 
@@ -145,6 +145,21 @@ describe("directory-import", () => {
       // Start/completion toasts are the shared importLinkedCharacter's job now,
       // so the button flow just links and delegates.
       expect(importCharacter).toHaveBeenCalledWith(actor, UUID, TOKEN);
+      expect(actor.delete).not.toHaveBeenCalled();
+    });
+
+    it("removes the placeholder actor when the import aborted", async () => {
+      const importCharacter = vi.fn().mockResolvedValue(summary({ aborted: true }));
+      dialogInput({ characterRef: UUID });
+      globalThis.game.actors.contents = [];
+      tokenPrompt.ensureWorkingToken.mockResolvedValue(TOKEN);
+      preview.previewCharacter.mockResolvedValue({ found: true, name: "Valeros", level: 5 });
+      const actor = createMockActor({ name: "Importing..." });
+      globalThis.Actor.create.mockResolvedValue(actor);
+
+      await onImportButtonClick(importCharacter);
+
+      expect(actor.delete).toHaveBeenCalled();
     });
   });
 });

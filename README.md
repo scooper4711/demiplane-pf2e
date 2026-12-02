@@ -1,5 +1,5 @@
 ![GitHub Release](https://img.shields.io/github/v/release/scooper4711/demiplane-pf2e)
-![GitHub Downloads](https://img.shields.io/github/downloads/scooper4711/demiplane-pf2e/total)
+![Installs](https://img.shields.io/github/downloads/scooper4711/demiplane-pf2e/module.zip)
 ![Foundry v14+](https://img.shields.io/badge/Foundry-v14-informational)
 ![Forge Installs](https://img.shields.io/badge/dynamic/json?label=Forge%20Installs&query=package.installs&suffix=%25&url=https%3A%2F%2Fforge-vtt.com%2Fapi%2Fbazaar%2Fpackage%2Fdemiplane-pf2e&colorB=4aa94a)
 
@@ -74,16 +74,23 @@ Still on the roadmap:
 
 ## How It Works
 
-### First Import (Usually the GM)
+### Connecting Your Character (Players)
 
-The first time a character is imported, the module creates a new Foundry Actor. This requires **Create Actor** permission, which most servers restrict to GMs. So the typical flow is:
+Demiplane only shares a character with the account that owns it, so each player connects their own character:
 
-1. **GM** clicks the "Import Demiplane Character" button in the Actors sidebar.
-2. GM pastes the character's Demiplane URL or UUID.
-3. The module creates the actor and populates everything.
-4. GM assigns ownership of the actor to the player.
+1. Ask your GM for a character in Foundry that you own. A blank one is fine.
+2. In the Actors sidebar, right-click your character and choose **Connect to Demiplane**.
+3. Open your character on Demiplane, copy the address from the top of the browser, and paste it into Foundry.
+4. If Foundry asks for your Demiplane token, follow the steps it shows. They are the same as [Getting the Demiplane Token](#getting-the-demiplane-token) below.
+5. Check that the name and level are right, then click **Connect**.
 
-After that, the player can update their own character whenever they level up or make changes on Demiplane.
+If the Foundry character already has items, **all of them are deleted** and replaced with your Demiplane character, including inventory and anything added by hand. Foundry lists what will be deleted and asks you first.
+
+Nothing on the character changes until Foundry has checked your token and read your character from Demiplane. If something goes wrong before that, your character is left exactly as it was.
+
+### Importing a New Character (GM)
+
+A GM, or anyone allowed to create actors, can also click **Import Demiplane Character** in the Actors sidebar and paste a character's address. This creates a new actor. It only works for characters the GM's own Demiplane account owns; for a player's character, give the player a blank character and let them connect it.
 
 ### Updating an Existing Character (Players Can Do This)
 
@@ -94,9 +101,15 @@ Once the actor exists and the player has ownership:
 
 That's it. The module fetches the latest version and applies the diff.
 
+### Disconnecting a Character
+
+To stop syncing an actor without losing anything on it, right-click it and choose **Disconnect from Demiplane**. Its items stay as they are, and changes no longer go to or come from Demiplane. To connect it again, use **Connect to Demiplane**: that replaces everything on the actor with the Demiplane character, and Foundry warns you first.
+
 ### Mapping Unknown Items (GM Only)
 
 Demiplane and Foundry don't always use the same name for the same thing, and Demiplane sometimes carries content the PF2e compendium lists under a different name. When the importer can't find a match, it skips the item and records it as an unresolved item rather than guessing. The **Demiplane Mapping** screen lets a GM teach the module those matches once, and every future import for every player picks them up automatically.
+
+Players see which of their items had no match: the import's completion message says how many, and the **Demiplane** button on the character sheet lists them. Only a GM can map them. Once the GM has, the player runs **Update from Demiplane** to bring them in.
 
 Open it from **Settings > Game Settings > Demiplane PF2e Sync > Demiplane Mapping** (visible to GMs only). You'll see the unresolved Demiplane names grouped by kind — equipment, feats, spells, ancestry, heritage, background, and class — along with which characters each one affects.
 
@@ -114,37 +127,38 @@ Once mapped, the Demiplane name resolves on its own from then on — no need to 
 
 ### Linking a Character
 
-You can't link an existing Actor in Foundry to Demiplane. In order for the module to
-replicate the character build correctly, it needs to start from an empty actor. This allows
-it to keep the actor up-to-date even when you completely rebuild the character.
+A character is linked to Demiplane by connecting it (players) or importing it (GM), as described above. Either way, the module builds the character from Demiplane from scratch, so it can keep the actor up to date even when you completely rebuild the character on Demiplane.
 
-Importing a character is easy - just press the "import from Demiplane" button and provide
-either:
+You can paste either:
 
-- The full Demiplane URL: `https://app.demiplane.com/nexus/pathfinder2e/character-sheet/...`
-- Or just the UUID from that URL
-
-You can find this by opening your character on Demiplane and copying the URL from the address bar.
+- The address of the character's page: `https://app.demiplane.com/nexus/pathfinder2e/character-sheet/...`
+- Or just the character ID from that address
 
 ## Configuration
 
 In **Settings > Module Settings > Demiplane PF2e Sync**:
 
-- **Demiplane Authorization Token** — The GM must provide the token used to access the Demiplane API. Players can use the token for imports and sync operations, but the token setting is hidden from them.
+- **Your Demiplane Token** — Each player (and the GM) enters their own Demiplane token. Demiplane only lets an account read and update the characters it owns, so a player's character can only be imported and synced with that player's token. The token is stored only in the browser you enter it in, so enter it again on each browser or device you play from.
 
 ### Getting the Demiplane Token
 
-The easiest way to get your token is with a Chrome browser extension that captures authorization headers automatically:
+Foundry shows these same steps whenever it needs your token, and from the **How to get your token** link in the module settings. Do this on a computer, in Google Chrome:
 
-1. Install one of these Chrome extensions:
-   - [Access Token Grabber](https://chromewebstore.google.com/detail/access-token-grabber/dmdogmnoogmaabbeemfjolaohpimiiif) (Featured)
-   - [Bearer Token Grabber](https://chromewebstore.google.com/detail/bearer-token-grabber/hmaeemkadgnleglmmgkklojkcfbcamgj)
-   - [Get Authorization Token](https://chromewebstore.google.com/detail/kipgkanokhilagghiahpbmhkhdacejen)
-2. Log in to [Demiplane Nexus](https://app.demiplane.com) in Chrome.
-3. Open any character sheet on Demiplane.
-4. Click the extension icon — it will show the captured token.
-5. Copy the token. If the value starts with `Bearer `, you can paste the whole thing — the module strips that prefix automatically.
-6. In Foundry, open **Settings > Module Settings > Demiplane PF2e Sync**, paste the token into **Demiplane Authorization Token**, and save.
+1. Install [Access Token Grabber](https://chromewebstore.google.com/detail/access-token-grabber/dmdogmnoogmaabbeemfjolaohpimiiif). Click **Add to Chrome**.
+2. Open [Demiplane](https://app.demiplane.com) and sign in with the account that owns your character.
+3. Open your character sheet on Demiplane. If it was already open, reload the page.
+4. Click the puzzle piece at the top right of Chrome, then click **Access Token Grabber**. It copies your token for you and says "The most recent token has been copied to your clipboard".
+5. If it doesn't say that, click the copy button next to the line that starts with `Bearer`.
+6. Come back to Foundry and paste it into the box. Foundry checks it with Demiplane before saving it.
+
+You can also paste the token into **Settings > Module Settings > Demiplane PF2e Sync > Your Demiplane Token** and click **Validate token**.
+
+<details>
+<summary>Other extensions</summary>
+
+[Bearer Token Grabber](https://chromewebstore.google.com/detail/bearer-token-grabber/hmaeemkadgnleglmmgkklojkcfbcamgj) and [Get Authorization Token](https://chromewebstore.google.com/detail/kipgkanokhilagghiahpbmhkhdacejen) work the same way.
+
+</details>
 
 <details>
 <summary>Alternative: using browser DevTools (for technical users)</summary>
@@ -158,13 +172,23 @@ The easiest way to get your token is with a Chrome browser extension that captur
 
 </details>
 
-The token is stored as a world setting so players can import characters they own without seeing or entering the token. Demiplane tokens expire, so the GM must repeat these steps when imports begin reporting authentication errors. Treat the token like a password and do not share it outside the Foundry world.
+The token is stored only in your browser, never in the Foundry world, so other players and the GM can't see it. Treat it like a password and don't share it. A Demiplane token lasts about a day; when yours runs out, Foundry asks you for a new one.
+
+When several people are connected, changes to a character are pushed to Demiplane from its owner's browser, using the owner's token. The GM's browser only pushes when no player who owns the character is connected, which works for characters the GM owns on Demiplane.
+
+Earlier versions stored a single shared token in the world. The first time the GM opens the world after upgrading, that shared token is removed from the world and kept in the GM's browser only.
 
 ## Troubleshooting
 
-**"No Demiplane token configured"** — Ask the GM to configure the authorization token. See the [Getting the Demiplane Token](#getting-the-demiplane-token) section above.
+**Foundry keeps asking for my token** — Demiplane didn't accept the token. Copy it again with the [steps above](#getting-the-demiplane-token), making sure you are signed in to Demiplane with the account that owns your character, and paste the whole thing.
 
-**"Your Demiplane token has expired"** — Demiplane tokens expire. Repeat the [Getting the Demiplane Token](#getting-the-demiplane-token) steps above and paste the fresh token into the module settings.
+**"No Demiplane token configured"** — Shown when a change can't be sent to Demiplane because this browser has no token. Use **Update from Demiplane** or **Connect to Demiplane** and Foundry will ask for it, or enter it in the module settings.
+
+**"Demiplane didn't find this character for your account"** — Demiplane only returns characters owned by the account whose token is used. Check the address, and make sure the character's owner connects it with their own token.
+
+**"Couldn't reach Demiplane"** — Foundry couldn't get an answer from Demiplane. Check your internet connection and try again. Your saved token is kept.
+
+**"Could not import ... Nothing on the character was changed"** — The token or the character couldn't be read, so the import stopped before touching your character. The message says why.
 
 **Some items show as unresolved after import** — A few Demiplane items may not have an exact match in the Foundry PF2e compendium yet. The import skips those and lists them in the Demiplane dialog so you can add them manually. The Demiplane icon shifts appearance to red on the linked actor's titlebar while such sync issues are outstanding. A GM can also resolve them for everyone using the [Demiplane Mapping](#mapping-unknown-items-gm-only) screen so future imports pick them up automatically. Feat-granting and ancestry choices increasingly resolve on their own, and a push that conflicts with newer Demiplane edits recovers according to your write level instead of always forcing a re-import.
 

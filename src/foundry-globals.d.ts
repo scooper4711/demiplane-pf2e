@@ -31,6 +31,15 @@ declare global {
       filter(fn: (pack: CompendiumCollection) => boolean): CompendiumCollection[];
     };
     settings: {
+      /**
+       * Backing stores by scope. Only the world store is used: to find and
+       * delete a Setting document left behind when a setting changes scope.
+       */
+      storage: {
+        get(scope: "world"): {
+          getSetting(key: string): { value: unknown; delete(): Promise<unknown> } | undefined;
+        };
+      };
       get(module: string, key: string): unknown;
       set(module: string, key: string, value: unknown): Promise<unknown>;
       register(

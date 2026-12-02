@@ -64,12 +64,15 @@ describe("module entrypoint", () => {
     expect(typeof onHook("getActorContextOptions")).toBe("function");
   });
 
-  it("adds an Update from Demiplane context menu entry", () => {
+  it("adds the Update, Connect and Disconnect context menu entries", () => {
     const cb = onHook("getActorContextOptions");
     const items: Array<{ label: string }> = [];
     cb({}, items);
-    expect(items).toHaveLength(1);
-    expect(items[0].label).toBe("Update from Demiplane");
+    expect(items.map((item) => item.label)).toEqual([
+      "Update from Demiplane",
+      "Connect to Demiplane",
+      "Disconnect from Demiplane",
+    ]);
   });
 
   it("renders an Import Demiplane Character directory button for GMs", () => {
@@ -176,19 +179,56 @@ describe("module entrypoint", () => {
     await globalThis.game.settings.set("demiplane-pf2e", "syncWriteLevel", "read-only");
   });
 
-  it("stores a newly configured token on updateSetting", async () => {
+  it("stores a newly configured token on clientSettingChanged", async () => {
     const setToken = vi.spyOn(DemiplaneClient.prototype, "setToken");
     await onceHook("ready")?.();
     await globalThis.game.settings.set("demiplane-pf2e", "demiplaneToken", "tok-1");
     setToken.mockClear();
 
-    for (const cb of onHooks("updateSetting")) {
-      await cb({ key: "demiplane-pf2e.demiplaneToken" });
+    for (const cb of onHooks("clientSettingChanged")) {
+      await cb("demiplane-pf2e.debugImport");
+    }
+    expect(setToken).not.toHaveBeenCalled();
+
+    for (const cb of onHooks("clientSettingChanged")) {
+      await cb("demiplane-pf2e.demiplaneToken");
     }
 
     expect(setToken).toHaveBeenCalledWith("tok-1");
     setToken.mockRestore();
     await globalThis.game.settings.set("demiplane-pf2e", "demiplaneToken", "");
+  });
+
+  describe("shared token removal on ready", () => {
+    function stubLegacyToken(getSetting: () => unknown): void {
+      (globalThis.game.settings as unknown as { storage: unknown }).storage = { get: () => ({ getSetting }) };
+      (globalThis as unknown as { game: { user: unknown } }).game.user = { isGM: true, can: () => true };
+    }
+
+    it("tells the GM when the shared world token was removed", async () => {
+      const info = vi.spyOn(globalThis.ui.notifications, "info");
+      stubLegacyToken(() => ({ value: '"old"', delete: vi.fn().mockResolvedValue(undefined) }));
+
+      await onceHook("ready")?.();
+      await vi.waitFor(() => expect(info).toHaveBeenCalledWith(expect.stringContaining("shared Demiplane token")));
+
+      info.mockRestore();
+      await globalThis.game.settings.set("demiplane-pf2e", "demiplaneToken", "");
+    });
+
+    it("keeps starting up when removing the shared token fails", async () => {
+      const info = vi.spyOn(globalThis.ui.notifications, "info");
+      const getSetting = vi.fn(() => {
+        throw new Error("storage unavailable");
+      });
+      stubLegacyToken(getSetting);
+
+      await onceHook("ready")?.();
+      await vi.waitFor(() => expect(getSetting).toHaveBeenCalled());
+
+      expect(info).not.toHaveBeenCalledWith(expect.stringContaining("shared Demiplane token"));
+      info.mockRestore();
+    });
   });
 
   it("re-shows the pre-release warning when auto-sync is switched on", async () => {

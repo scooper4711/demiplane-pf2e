@@ -7,10 +7,13 @@
  */
 export {
   ExportCharacterFn,
+  ImportFlowOptions,
   ImportCharacterFn,
   SyncFlowDeps,
+  WipeMode,
   exportLinkedCharacter,
   handlePushConflict,
   importLinkedCharacter,
   recoverStaleSyncPauses,
 } from "./sync-flows.js";
+export { DisconnectCharacterFn, disconnectLinkedCharacter } from "./disconnect-flow.js";

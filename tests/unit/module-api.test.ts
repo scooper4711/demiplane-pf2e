@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { installFoundryMocks, createMockActor } from "./foundry-mocks.js";
 import { registerModuleApi } from "../../src/ui/module-api.js";
 import { MODULE_ID } from "../../src/core/types.js";
+import { NO_TOKEN_MESSAGE } from "../../src/core/token.js";
 
 const CHARACTER_ID = "char-123";
 const TOKEN = "token-abc";
@@ -48,9 +49,7 @@ describe("module-api", () => {
     const result = await moduleObject.api.importCharacter(linkedActor(), {});
 
     expect(result).toBeNull();
-    expect(globalThis.ui.notifications.error).toHaveBeenCalledWith(
-      "No Demiplane token configured. Set it in module settings."
-    );
+    expect(globalThis.ui.notifications.error).toHaveBeenCalledWith(NO_TOKEN_MESSAGE);
     expect(importCharacter).not.toHaveBeenCalled();
   });
 
@@ -76,7 +75,7 @@ describe("module-api", () => {
 
     await moduleObject.api.importCharacter(actor, { token: "explicit", wipe: true });
 
-    expect(importCharacter).toHaveBeenCalledWith(actor, CHARACTER_ID, "explicit", { wipe: true });
+    expect(importCharacter).toHaveBeenCalledWith(actor, CHARACTER_ID, "explicit", { wipe: "imported" });
   });
 
   it("delegates exportNow to the export flow", async () => {

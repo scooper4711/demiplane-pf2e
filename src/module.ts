@@ -1,12 +1,13 @@
-import { MODULE_ID, debugLog, syncClientToken } from "./core/index.js";
+import { MODULE_ID, debugLog, syncClientToken, removeLegacyWorldToken } from "./core/index.js";
 
 import { DemiplaneClient } from "@scooper4711/demiplane-api";
 import {
   registerSettings,
-  CharacterLinkDialog,
   registerDemiplaneInfoButton,
   registerTitlebarDot,
   registerDirectoryIcon,
+  buildConnectToDemiplaneOption,
+  buildDisconnectFromDemiplaneOption,
   buildUpdateFromDemiplaneOption,
   canImportCharacters,
   onImportButtonClick,
@@ -18,13 +19,14 @@ import { ExportManager, HookManager } from "./export/index.js";
 import { registerDemiplaneMappingTemplates, registerMappingSyncHook } from "./mapping/index.js";
 import { reconcileDuplicateLink, registerSyncNotice, isWritingEnabled, WRITE_LEVEL_SETTING } from "./sync/index.js";
 import {
+  disconnectLinkedCharacter,
   exportLinkedCharacter,
   importLinkedCharacter,
   recoverStaleSyncPauses,
   handlePushConflict,
 } from "./flows/index.js";
 
-import type { ExportCharacterFn, ImportCharacterFn, SyncFlowDeps } from "./flows/index.js";
+import type { DisconnectCharacterFn, ExportCharacterFn, ImportCharacterFn, SyncFlowDeps } from "./flows/index.js";
 
 let client: DemiplaneClient;
 let importOrchestrator: ImportOrchestrator;
@@ -36,6 +38,7 @@ let hookManager: HookManager;
 const importFn: ImportCharacterFn = (actor, characterId, token, options) =>
   importLinkedCharacter(actor, characterId, token, flowDeps(), options);
 const exportFn: ExportCharacterFn = (actor) => exportLinkedCharacter(actor, flowDeps());
+const disconnectFn: DisconnectCharacterFn = (actor) => disconnectLinkedCharacter(actor, flowDeps());
 
 function flowDeps(): SyncFlowDeps {
   return { exportManager, importOrchestrator };
@@ -68,7 +71,6 @@ async function initializeModule(): Promise<void> {
   // clobber unsynced local session state. See handlePushConflict.
   exportManager.setOnConflictHandler((actor) => handlePushConflict(actor, flowDeps()));
   hookManager = new HookManager(exportManager);
-  new CharacterLinkDialog(client);
 
   hookManager.register();
   registerSyncNotice();
@@ -82,6 +84,7 @@ async function initializeModule(): Promise<void> {
   recoverStaleSyncPauses();
 
   registerTokenSyncHooks();
+  void removeSharedToken();
   registerMappingSyncHook();
   registerModuleApi(importFn, exportFn);
 
@@ -122,12 +125,32 @@ function registerDuplicateLinkGuard(): void {
   }) as (...args: unknown[]) => void);
 }
 
-function registerTokenSyncHooks(): void {
-  Hooks.on("updateSetting", ((setting: { key: string }) => {
-    if (setting.key === `${MODULE_ID}.demiplaneToken`) {
-      syncClientToken(client);
+/**
+ * Deletes the shared token older versions kept as a world setting (visible to
+ * every client), moving it into this GM's browser, and tells the GM that each
+ * player now enters their own token.
+ */
+async function removeSharedToken(): Promise<void> {
+  try {
+    if (await removeLegacyWorldToken()) {
+      ui.notifications.info(
+        "Demiplane PF2e Sync: the shared Demiplane token was removed and kept in this browser only. " +
+          "Each player now enters their own token in Module Settings."
+      );
     }
+  } catch (error) {
+    debugLog(`[token] removing the shared token failed: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
 
+function registerTokenSyncHooks(): void {
+  // The token is client-scoped, so changes fire clientSettingChanged rather
+  // than updateSetting.
+  Hooks.on("clientSettingChanged", ((key: string) => {
+    if (key === `${MODULE_ID}.demiplaneToken`) syncClientToken(client);
+  }) as (...args: unknown[]) => void);
+
+  Hooks.on("updateSetting", ((setting: { key: string }) => {
     // The pre-release warning is tied to writing being enabled. Show it whenever
     // the write level changes to a value that permits writing, so users are
     // re-warned before writing.
@@ -186,5 +209,9 @@ function showPreReleaseWarning(): Promise<void> {
 // application (not its markup) plus the mutable context menu entries.
 Hooks.on("getActorContextOptions", ((_directory: unknown, menuItems: unknown) => {
   if (!Array.isArray(menuItems)) return;
-  menuItems.push(buildUpdateFromDemiplaneOption(importFn));
+  menuItems.push(
+    buildUpdateFromDemiplaneOption(importFn),
+    buildConnectToDemiplaneOption(importFn),
+    buildDisconnectFromDemiplaneOption(disconnectFn)
+  );
 }) as (...args: unknown[]) => void);

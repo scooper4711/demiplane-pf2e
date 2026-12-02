@@ -24,6 +24,9 @@ vi.mock("@scooper4711/demiplane-api", () => ({
   normalizeBearerToken: hoisted.normalizeBearerToken,
 }));
 
+const tokenHelp = vi.hoisted(() => ({ showTokenHelp: vi.fn() }));
+vi.mock("../../src/ui/token-dialog.js", () => tokenHelp);
+
 import { registerSettings } from "../../src/ui/settings.js";
 import { TOKEN_HELP_URL } from "../../src/core/token.js";
 
@@ -165,33 +168,24 @@ describe("settings", () => {
     expect(typeof settingsCallback()).toBe("function");
   });
 
-  it("hides the token field for non-GMs", () => {
+  // Every user enters their own token, so players see the field and its
+  // validation button just like GMs.
+  it.each([
+    ["GMs", true],
+    ["players", false],
+  ])("shows the token field with a validation button to %s", (_label, isGM) => {
     registerSettings();
-    user.isGM = false;
-    settingsCallback()?.({}, html);
-    expect(input.closest).toHaveBeenCalledWith(".form-group");
-    expect(formGroup.remove).toHaveBeenCalled();
-  });
-
-  it("does not hide the token field for GMs", () => {
-    registerSettings();
-    user.isGM = true;
+    user.isGM = isGM;
     settingsCallback()?.({}, html);
     expect(formGroup.remove).not.toHaveBeenCalled();
-  });
-
-  it("adds a token validation button for GMs", () => {
-    registerSettings();
-    settingsCallback()?.({}, html);
     expect(formFields.appendChild).toHaveBeenCalledWith(button);
     expect(button._handler).toBeTypeOf("function");
   });
 
-  it("does not add a token validation button for non-GMs", () => {
+  it("registers the token per browser so it is never sent to other players", () => {
     registerSettings();
-    user.isGM = false;
-    settingsCallback()?.({}, html);
-    expect(formFields.appendChild).not.toHaveBeenCalled();
+    const call = register.mock.calls.find((c) => c[1] === "demiplaneToken");
+    expect(call![2].scope).toBe("client");
   });
 
   it("reports success when the token validates", async () => {
@@ -240,7 +234,7 @@ describe("settings", () => {
     await button._handler?.();
     expect(hoisted.validateToken).not.toHaveBeenCalled();
     expect(prompt).toHaveBeenCalledWith(
-      expect.objectContaining({ content: expect.stringContaining("Enter a Demiplane authorization token") })
+      expect.objectContaining({ content: expect.stringContaining("Enter your Demiplane token") })
     );
   });
 
@@ -280,6 +274,23 @@ describe("settings", () => {
       expect(links).toHaveLength(1);
       expect(links[0]!.href).toBe(TOKEN_HELP_URL);
       expect(links[0]!.textContent).toBe("How to get your token");
+    });
+
+    it("opens the in-Foundry token help when the link is clicked", () => {
+      registerSettings();
+      const hintEl = { appendChild: vi.fn(), dataset: {} as Record<string, string> } as unknown as HTMLElement;
+      const group = { querySelector: vi.fn((sel: string) => (String(sel).includes("hint") ? hintEl : null)) };
+      const tokenField = { closest: vi.fn().mockReturnValue(group), querySelector: vi.fn() };
+      const htmlWithHint = {
+        querySelector: vi.fn((sel: string) => (String(sel).includes("demiplaneToken") ? tokenField : null)),
+      } as unknown as Parameters<NonNullable<ReturnType<typeof settingsCallback>>>[1];
+      settingsCallback()?.({}, htmlWithHint);
+
+      const preventDefault = vi.fn();
+      (button._handler as unknown as (event: { preventDefault: () => void }) => void)({ preventDefault });
+
+      expect(preventDefault).toHaveBeenCalled();
+      expect(tokenHelp.showTokenHelp).toHaveBeenCalled();
     });
   });
 

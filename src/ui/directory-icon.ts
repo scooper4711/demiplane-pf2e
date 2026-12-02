@@ -1,5 +1,5 @@
 import { MODULE_ID, DEMIPLANE_ICON_SRC, DEMIPLANE_ERROR_ICON_SRC } from "../core/index.js";
-import type { ImportSummary } from "../core/index.js";
+import type { ExportCharacterFn, ImportCharacterFn } from "../flows/index.js";
 import { showDemiplaneInfoDialog } from "./demiplane-info-button.js";
 import { ISSUES_CHANGED_EVENT, shouldShowIndicator } from "../sync/index.js";
 
@@ -9,14 +9,6 @@ import { ISSUES_CHANGED_EVENT, shouldShowIndicator } from "../sync/index.js";
 // events) falls through to the generic `HookParameters<string, unknown[]>`
 // overload whose callback takes `unknown[]`. The casts below adapt our typed
 // callbacks to that boundary; Foundry guarantees the runtime shapes.
-
-type ImportCharacterFn = (
-  actor: Actor,
-  characterId: string,
-  token: string,
-  options?: { wipe?: boolean }
-) => Promise<ImportSummary>;
-type ExportCharacterFn = (actor: Actor) => Promise<unknown>;
 
 /** Marker class so an entry is only decorated once and can be found again. */
 const DIRECTORY_ICON_CLASS = "demiplane-directory-icon";

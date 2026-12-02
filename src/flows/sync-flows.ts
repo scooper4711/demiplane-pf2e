@@ -1,7 +1,7 @@
 import { MODULE_ID, debugLog, characterSystem } from "../core/index.js";
 import type { ImportSummary } from "../core/index.js";
 
-import { deleteImportedItems } from "../import/index.js";
+import { deleteAllItems, deleteImportedItems } from "../import/index.js";
 import type { ExportManager, ExportResult } from "../export/index.js";
 import { queueAllItemChanges, queueAllDetailChanges, queueCombatResourceChanges } from "../export/index.js";
 
@@ -42,7 +42,23 @@ const SYNC_RELEASE_GRACE_MS = 5000;
  * fake; the real `ImportOrchestrator` satisfies it.
  */
 export interface ImportOrchestratorLike {
-  importCharacter(actor: Actor, characterId: string, options: { token: string }): Promise<ImportSummary>;
+  importCharacter(
+    actor: Actor,
+    characterId: string,
+    options: { token: string; beforeWrite?: () => Promise<void> }
+  ): Promise<ImportSummary>;
+}
+
+/**
+ * What to clear before an import writes: `"imported"` removes only items an
+ * earlier import created (an update), `"all"` removes every item (connecting
+ * an existing PC, after the player confirmed it).
+ */
+export type WipeMode = "imported" | "all";
+
+/** Options for {@link importLinkedCharacter}. */
+export interface ImportFlowOptions {
+  wipe?: WipeMode;
 }
 
 /** Collaborators the flows need. Built once in `module.ts` from the real singletons. */
@@ -56,7 +72,7 @@ export type ImportCharacterFn = (
   actor: Actor,
   characterId: string,
   token: string,
-  options?: { wipe?: boolean }
+  options?: ImportFlowOptions
 ) => Promise<ImportSummary>;
 
 /** Push local changes for a linked actor to Demiplane. */
@@ -67,14 +83,13 @@ export async function importLinkedCharacter(
   characterId: string,
   token: string,
   deps: SyncFlowDeps,
-  options: { wipe?: boolean } = {}
+  options: ImportFlowOptions = {}
 ): Promise<ImportSummary> {
   // Every import path funnels through here, so the start/completion toasts live
   // here too — one place, shown consistently for a sidebar import, a manual
   // "Update from Demiplane", or a conflict-triggered re-import alike (the last
   // used to be silent).
   notifyImportStarting(actor);
-  resetImportIssues(actor);
   deps.exportManager.suspend(characterId);
   // Mark the character as syncing so every connected client (including this one)
   // pauses its pushes while the import rewrites the actor. This prevents the
@@ -85,25 +100,17 @@ export async function importLinkedCharacter(
   let syncToken: string | undefined;
   try {
     syncToken = await beginSyncPause(actor);
-    // Wiping has to happen inside the pause: the delete hook would otherwise read
-    // these removals as user edits and queue them for push, deleting the real
-    // items on Demiplane and advancing its timestamp into a false conflict.
-    if (options.wipe) {
-      try {
-        const deleted = await deleteImportedItems(actor);
-        if (deleted > 0) {
-          debugLog(`[update] Deleted ${deleted} previously imported items`);
-        }
-      } catch (error) {
-        debugLog(`[update] failed to delete imported items before import: ${String(error)}`);
-      }
-    }
-
-    const summary = await deps.importOrchestrator.importCharacter(actor, characterId, { token });
-    setUnmappedSlugs(actor, summary.unmapped);
-    setUnresolvedChoices(actor, summary.unresolvedChoices);
-    await addImportIssues(actor, summary.errors);
-    notifyImportComplete(actor, summary);
+    // The wipe runs as the orchestrator's beforeWrite step: only after the
+    // token was accepted and the character was read, so a failed read can never
+    // delete anything. It still runs inside the pause, because the delete hook
+    // would otherwise read these removals as user edits and push them, deleting
+    // the real items on Demiplane.
+    const { wipe } = options;
+    const summary = await deps.importOrchestrator.importCharacter(actor, characterId, {
+      token,
+      ...(wipe ? { beforeWrite: () => wipeActor(actor, wipe) } : {}),
+    });
+    await recordImportOutcome(actor, summary);
     return summary;
   } finally {
     // Release the guard AFTER a grace window, not immediately: the import's own
@@ -113,6 +120,50 @@ export async function importLinkedCharacter(
     // promptly; the suspend ref-count and the sync token stay held meanwhile.
     scheduleSyncRelease(actor, characterId, syncToken, deps.exportManager);
   }
+}
+
+/**
+ * Clears the actor before the import writes. Replacing a whole PC must not
+ * continue after a failed delete (the import would merge on top of the old
+ * character), so `"all"` lets the failure stop the import. An update keeps
+ * going: duplicates are recoverable, and the read already succeeded.
+ */
+async function wipeActor(actor: Actor, mode: WipeMode): Promise<void> {
+  if (mode === "all") {
+    const deleted = await deleteAllItems(actor);
+    debugLog(`[connect] Deleted all ${deleted} items before import`);
+    return;
+  }
+  try {
+    const deleted = await deleteImportedItems(actor);
+    if (deleted > 0) debugLog(`[update] Deleted ${deleted} previously imported items`);
+  } catch (error) {
+    debugLog(`[update] failed to delete imported items before import: ${String(error)}`);
+  }
+}
+
+/**
+ * Stores what the import found and tells the user. An aborted import changed
+ * nothing, so the previous unmapped items and choices stay as they were.
+ */
+async function recordImportOutcome(actor: Actor, summary: ImportSummary): Promise<void> {
+  if (summary.aborted) {
+    await addImportIssues(actor, summary.errors);
+    notifyImportAborted(actor, summary);
+    return;
+  }
+  resetImportIssues(actor);
+  setUnmappedSlugs(actor, summary.unmapped);
+  setUnresolvedChoices(actor, summary.unresolvedChoices);
+  await addImportIssues(actor, summary.errors);
+  notifyImportComplete(actor, summary);
+}
+
+/** Toast for an import that stopped before touching the actor. */
+function notifyImportAborted(actor: Actor, summary: ImportSummary): void {
+  ui.notifications.error(
+    `Could not import "${actor.name}" from Demiplane. Nothing on the character was changed. ${summary.errors.join("; ")}`
+  );
 }
 
 /**
@@ -133,11 +184,29 @@ function notifyImportStarting(actor: Actor): void {
  * {@link notifyImportStarting} so every import bookends with a start and an end.
  */
 function notifyImportComplete(actor: Actor, summary: ImportSummary): void {
+  const unmatched = describeUnmatched(summary.unmapped.length);
   if (summary.errors.length > 0) {
-    ui.notifications.error(`Import of "${actor.name}" completed with errors: ${summary.errors.join("; ")}`);
+    ui.notifications.error(`Import of "${actor.name}" completed with errors: ${summary.errors.join("; ")}${unmatched}`);
     return;
   }
-  ui.notifications.info(`Import of "${actor.name}" complete — ${String(summary.itemsImported)} items.`);
+  ui.notifications.info(`Import of "${actor.name}" complete — ${String(summary.itemsImported)} items.${unmatched}`);
+}
+
+/**
+ * Says what to do about items that had no Foundry match. Only a GM can map
+ * them, so a player is told to ask, and both are told to update afterwards:
+ * a mapping takes effect on the next import.
+ */
+export function describeUnmatched(count: number): string {
+  if (count === 0) return "";
+  const items = count === 1 ? "1 item from Demiplane has" : `${String(count)} items from Demiplane have`;
+  if (game.user?.isGM) {
+    return ` ${items} no Foundry match yet. Map them in the Demiplane Mapping screen, then update again.`;
+  }
+  return (
+    ` ${items} no Foundry match yet. Ask your GM to map them, then update again.` +
+    " The Demiplane button on the character sheet lists them."
+  );
 }
 
 /**
@@ -310,7 +379,7 @@ export async function reimportActorOnConflict(actor: Actor, deps: SyncFlowDeps):
   ui.notifications.warn(
     `"${actor.name}" was changed on Demiplane since your last import — re-importing to stay in sync.`
   );
-  await importLinkedCharacter(actor, characterId, token, deps, { wipe: true });
+  await importLinkedCharacter(actor, characterId, token, deps, { wipe: "imported" });
 }
 
 /**

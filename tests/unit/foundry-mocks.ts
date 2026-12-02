@@ -116,6 +116,7 @@ export function createMockActor(initialData: { name?: string; items?: Array<Reco
       items.push(...created);
       return created;
     }),
+    delete: vi.fn().mockResolvedValue(undefined),
     deleteEmbeddedDocuments: vi.fn().mockImplementation(async (_type: string, ids: string[]) => {
       for (const id of ids) {
         const idx = items.findIndex((i) => i.id === id || i._id === id);
@@ -165,6 +166,8 @@ export function installFoundryMocks(packMap: Record<string, ReturnType<typeof cr
     packs,
     actors: { get: vi.fn(), getName: vi.fn() },
     world: { id: "test-world" },
+    // A GM by default; tests about players replace it.
+    user: { id: "gm-user", isGM: true, can: () => true },
     modules: { get: vi.fn() },
     settings: {
       get: vi.fn((_module: string, key: string) => settingStore.get(key)),

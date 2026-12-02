@@ -11,7 +11,9 @@ export {
   EQUIPMENT_PACK,
   IMPORT_PLACEHOLDER_NAME,
   KOFI_URL,
+  NOT_PATHFINDER_MESSAGE,
   PF2E_ENGINE_SOURCE,
+  isPathfinderCharacter,
   SPELLS_PACK,
 } from "./config.js";
 export { debugLog } from "./debug-log.js";
@@ -51,8 +53,9 @@ export {
   stripTrailingWord,
   toFoundrySlug,
 } from "./slug-utils.js";
-export { readConfiguredToken, syncClientToken } from "./token-source.js";
-export { TOKEN_HELP_URL, toUserFacingSyncError } from "./token.js";
+export { cleanToken, readConfiguredToken, syncClientToken, removeLegacyWorldToken } from "./token-source.js";
+export { checkToken, TokenCheck, TokenStatus } from "./token-check.js";
+export { NO_TOKEN_MESSAGE, TOKEN_HELP_URL, toUserFacingSyncError } from "./token.js";
 export {
   ChoiceKey,
   ChoiceOverrides,
