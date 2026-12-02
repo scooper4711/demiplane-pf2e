@@ -18,12 +18,31 @@ const TOKEN_SETTING_LOCATION = "Settings > Module Settings > Demiplane PF2e Sync
 /** Shown wherever a Demiplane request is attempted without a token in this browser. */
 export const NO_TOKEN_MESSAGE = `No Demiplane token configured. Enter your own token in ${TOKEN_SETTING_LOCATION}.`;
 
-/** Hasura/GraphQL phrasings meaning the token expired. */
-const TOKEN_EXPIRED_RE = /jwt[^a-z]*expir|expir[^a-z]*jwt|jwt[^a-z]*could not verify|could not verify[^a-z]*jwt/i;
+/**
+ * Hasura/GraphQL phrasings meaning the token expired ("Could not verify JWT:
+ * JWTExpired"). Tested before the rejected pattern, which also matches it.
+ */
+const TOKEN_EXPIRED_RE = /jwt[^a-z]*expir|expir[^a-z]*jwt/i;
 
-/** Hasura/GraphQL phrasings meaning the token was rejected outright. */
-const TOKEN_REJECTED_RE =
-  /invalid[^a-z]*jwt|jwt[^a-z]*invalid|unauthorized|forbidden|invalid signature|bad jwt|missing authorization|malformed/i;
+/**
+ * Hasura/GraphQL phrasings meaning the token was rejected outright. Hasura
+ * words every unusable token "Could not verify JWT: …" (bad signature, cut
+ * short, not a token at all), so that counts as rejected unless it says expired.
+ */
+const TOKEN_REJECTED_RE = new RegExp(
+  [
+    String.raw`could not verify[^a-z]*jwt`,
+    String.raw`invalid[^a-z]*jwt`,
+    String.raw`jwt[^a-z]*invalid`,
+    "unauthorized",
+    "forbidden",
+    "invalid signature",
+    "bad jwt",
+    "missing authorization",
+    "malformed",
+  ].join("|"),
+  "i"
+);
 
 /** Whether a failure is the token being expired, rejected, or neither. */
 export type TokenFailureKind = "expired" | "rejected" | "other";

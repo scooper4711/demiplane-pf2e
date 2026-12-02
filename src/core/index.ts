@@ -51,7 +51,7 @@ export {
   stripTrailingWord,
   toFoundrySlug,
 } from "./slug-utils.js";
-export { readConfiguredToken, syncClientToken, removeLegacyWorldToken } from "./token-source.js";
+export { cleanToken, readConfiguredToken, syncClientToken, removeLegacyWorldToken } from "./token-source.js";
 export { checkToken, TokenCheck, TokenStatus } from "./token-check.js";
 export { NO_TOKEN_MESSAGE, TOKEN_HELP_URL, toUserFacingSyncError } from "./token.js";
 export {

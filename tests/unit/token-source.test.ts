@@ -32,6 +32,11 @@ describe("token-source", () => {
       expect(readConfiguredToken()).toBe("abc.def.ghi");
     });
 
+    it("removes whitespace a copy picked up inside the token", () => {
+      stubTokenSetting("Bearer abc.de\nf.g hi");
+      expect(readConfiguredToken()).toBe("abc.def.ghi");
+    });
+
     it("returns an empty string when the setting is unset", () => {
       stubTokenSetting(undefined);
       expect(readConfiguredToken()).toBe("");

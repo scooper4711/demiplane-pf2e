@@ -30,6 +30,15 @@ character was changed".
 `unreachable` (no answer, or another HTTP status) or `error` (any other
 GraphQL error, shown verbatim).
 
+- Before asking Demiplane, `cleanToken()` strips `Bearer ` and any whitespace
+  a copy picked up, and a value that isn't three base64url parts is
+  `rejected` on the spot. Otherwise fetch would fail on the header before
+  sending, and the TypeError would read as a network problem.
+- Hasura words every unusable token "Could not verify JWT: …". Only one that
+  says it expired is `expired`; the rest are `rejected`.
+- An HTTP error other than 401/403 (429, 5xx) says Demiplane isn't answering,
+  not that the user's connection is down.
+
 `ui/token-dialog.ts`:
 
 - `ensureWorkingToken()` checks the stored token. `ok` returns it;

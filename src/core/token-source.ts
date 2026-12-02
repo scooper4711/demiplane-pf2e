@@ -13,9 +13,19 @@ import { MODULE_ID } from "./types.js";
 
 const TOKEN_KEY = "demiplaneToken";
 
-/** The configured token, normalized (trim + strip `Bearer`) as the client stores it. */
+/** The configured token, cleaned with {@link cleanToken}. */
 export function readConfiguredToken(): string {
-  return normalizeBearerToken((game.settings.get(MODULE_ID, TOKEN_KEY) as string) ?? "");
+  return cleanToken((game.settings.get(MODULE_ID, TOKEN_KEY) as string) ?? "");
+}
+
+/**
+ * A pasted token as the client should send it: `Bearer ` and surrounding
+ * space stripped, plus any line breaks or spaces a copy picked up inside it.
+ * A token never contains whitespace, and one inside it would make the request
+ * fail before it is sent.
+ */
+export function cleanToken(raw: string): string {
+  return normalizeBearerToken(raw).replaceAll(/\s+/g, "");
 }
 
 /**

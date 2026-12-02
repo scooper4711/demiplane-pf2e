@@ -7,8 +7,9 @@
  * error: the token may be fine, so never discard it).
  */
 
-import { DemiplaneApiError, DemiplaneClient, normalizeBearerToken } from "@scooper4711/demiplane-api";
+import { DemiplaneApiError, DemiplaneClient } from "@scooper4711/demiplane-api";
 import { classifyTokenFailure } from "./token.js";
+import { cleanToken } from "./token-source.js";
 
 export type TokenStatus = "ok" | "missing" | "expired" | "rejected" | "unreachable" | "error";
 
@@ -21,12 +22,18 @@ export interface TokenCheck {
 /** HTTP statuses Demiplane answers with when it refuses the credential. */
 const REFUSED_STATUSES = new Set([401, 403]);
 
+/** A token is three base64url parts joined by dots. */
+const TOKEN_SHAPE_RE = /^[\w-]+\.[\w-]+\.[\w-]+$/;
+
 const MESSAGES: Record<Exclude<TokenStatus, "ok" | "error">, string> = {
   missing: "You haven't added your Demiplane token in this browser yet.",
   expired: "Your Demiplane token has expired. Get a new one with the steps below.",
   rejected: "Demiplane didn't accept that token. Copy it again and paste the whole thing.",
   unreachable: "Couldn't reach Demiplane. Check your internet connection and try again.",
 };
+
+/** Shown when Demiplane answered, but with a server error or "too many requests". */
+const BUSY_MESSAGE = "Demiplane isn't answering right now. Try again in a few minutes.";
 
 /**
  * Asks Demiplane whether `token` can read characters.
@@ -36,9 +43,12 @@ const MESSAGES: Record<Exclude<TokenStatus, "ok" | "error">, string> = {
  *   shared client's credential is never changed by a check.
  */
 export async function checkToken(token: string, client = new DemiplaneClient()): Promise<TokenCheck> {
-  const normalized = normalizeBearerToken(token);
-  if (!normalized) return failure("missing");
-  client.setToken(normalized);
+  const cleaned = cleanToken(token);
+  if (!cleaned) return failure("missing");
+  // Checked here, because a token with stray characters makes the request
+  // fail before it is sent, which would look like a network problem.
+  if (!TOKEN_SHAPE_RE.test(cleaned)) return failure("rejected");
+  client.setToken(cleaned);
   try {
     await client.validateToken();
     return { status: "ok", message: "" };
@@ -51,7 +61,7 @@ export async function checkToken(token: string, client = new DemiplaneClient()):
 export function describeCheckFailure(error: unknown): TokenCheck {
   if (error instanceof DemiplaneApiError) {
     if (REFUSED_STATUSES.has(error.statusCode)) return failure("rejected");
-    return failure("unreachable");
+    return { status: "unreachable", message: BUSY_MESSAGE };
   }
   // fetch() rejects with a TypeError when the request never got an answer.
   if (error instanceof TypeError) return failure("unreachable");

@@ -16,13 +16,14 @@
  * pipeline of `ImportPhase` objects (see ./phases.js) inside the try/finally.
  */
 
-import { normalizeBearerToken, type DemiplaneClient } from "@scooper4711/demiplane-api";
+import type { DemiplaneClient } from "@scooper4711/demiplane-api";
 import type { DemiplaneEngineEntry, ImportOptions, ImportSummary } from "../core/index.js";
 import {
   MODULE_ID,
   debugLog,
   toUserFacingSyncError,
   readConfiguredToken,
+  cleanToken,
   PF2E_ENGINE_SOURCE,
   computeEngineSig,
 } from "../core/index.js";
@@ -269,7 +270,7 @@ export class ImportOrchestrator {
     // reintroducing the import/push divergence this replaced. Normalize the
     // override to decide emptiness so a scheme-only value falls through to the
     // setting; setToken normalizes again (idempotent) for the actual credential.
-    const effectiveToken = normalizeBearerToken(token ?? "") || readConfiguredToken();
+    const effectiveToken = cleanToken(token ?? "") || readConfiguredToken();
     if (!effectiveToken) {
       summary.errors.push("No authentication token provided");
       return null;

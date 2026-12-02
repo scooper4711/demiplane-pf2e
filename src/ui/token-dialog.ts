@@ -4,8 +4,7 @@
  * there is none, or Demiplane rejected or expired it.
  */
 
-import { normalizeBearerToken } from "@scooper4711/demiplane-api";
-import { MODULE_ID, checkToken, readConfiguredToken } from "../core/index.js";
+import { MODULE_ID, checkToken, cleanToken, readConfiguredToken } from "../core/index.js";
 import { escapeHtml } from "./html.js";
 import { buildTokenHelpHtml } from "./token-help.js";
 
@@ -40,7 +39,7 @@ export async function requestToken(reason: string): Promise<string> {
     if (pasted === undefined) return "";
     const check = await checkToken(pasted);
     if (check.status === "ok") {
-      const token = normalizeBearerToken(pasted);
+      const token = cleanToken(pasted);
       await game.settings.set(MODULE_ID, "demiplaneToken", token);
       ui.notifications.info("Your Demiplane token is saved in this browser.");
       return token;
