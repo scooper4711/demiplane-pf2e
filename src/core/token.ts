@@ -23,18 +23,29 @@ const TOKEN_EXPIRED_RE = /jwt[^a-z]*expir|expir[^a-z]*jwt|jwt[^a-z]*could not ve
 
 /** Hasura/GraphQL phrasings meaning the token was rejected outright. */
 const TOKEN_REJECTED_RE =
-  /invalid[^a-z]*jwt|jwt[^a-z]*invalid|unauthorized|forbidden|invalid signature|bad jwt|missing authorization/i;
+  /invalid[^a-z]*jwt|jwt[^a-z]*invalid|unauthorized|forbidden|invalid signature|bad jwt|missing authorization|malformed/i;
+
+/** Whether a failure is the token being expired, rejected, or neither. */
+export type TokenFailureKind = "expired" | "rejected" | "other";
+
+/** Classifies a raw API/GraphQL failure by what it says about the token. */
+export function classifyTokenFailure(error: unknown): TokenFailureKind {
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  if (TOKEN_EXPIRED_RE.test(message)) return "expired";
+  if (TOKEN_REJECTED_RE.test(message)) return "rejected";
+  return "other";
+}
 
 /**
  * Translates a raw API/GraphQL auth failure into plain language, or null when
  * the error is not token-related (callers then fall back to the raw text).
  */
 export function toUserFacingTokenError(error: unknown): string | null {
-  const message = error instanceof Error ? error.message : String(error ?? "");
-  if (TOKEN_EXPIRED_RE.test(message)) {
+  const kind = classifyTokenFailure(error);
+  if (kind === "expired") {
     return `Your Demiplane token has expired. Paste a new one into ${TOKEN_SETTING_LOCATION}.`;
   }
-  if (TOKEN_REJECTED_RE.test(message)) {
+  if (kind === "rejected") {
     return `Demiplane rejected your token. Check it in ${TOKEN_SETTING_LOCATION}.`;
   }
   return null;
