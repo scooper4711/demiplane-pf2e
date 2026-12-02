@@ -25,8 +25,9 @@ export function buildTokenHelpHtml(): string {
         <li>Open ${link(DEMIPLANE_APP_URL, "Demiplane")} and sign in with the account that owns your character.</li>
         <li>Open your character sheet on Demiplane. If it was already open, reload the page.</li>
         <li>Click the puzzle piece at the top right of Chrome, then click <strong>Access Token Grabber</strong>.</li>
-        <li>Copy the token it shows. It is a long line of letters and numbers.</li>
-        <li>Come back to Foundry and paste it into the box.</li>
+        <li>Copy the token it shows. It is a long line of letters, numbers and dots.
+          If it starts with "Bearer", that's fine.</li>
+        <li>Come back to Foundry and paste it into the box. Foundry checks it with Demiplane before saving it.</li>
       </ol>
       <p>Your token works like a password. Don't share it with anyone, not even your GM.
         It is saved only in this browser.</p>

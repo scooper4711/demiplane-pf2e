@@ -142,8 +142,8 @@ Foundry shows these same steps whenever it needs your token, and from the **How 
 2. Open [Demiplane](https://app.demiplane.com) and sign in with the account that owns your character.
 3. Open your character sheet on Demiplane. If it was already open, reload the page.
 4. Click the puzzle piece at the top right of Chrome, then click **Access Token Grabber**.
-5. Copy the token it shows. It is a long line of letters and numbers. If it starts with `Bearer `, that's fine.
-6. Come back to Foundry and paste it into the box. Foundry checks it before saving it.
+5. Copy the token it shows. It is a long line of letters, numbers and dots. If it starts with `Bearer `, that's fine.
+6. Come back to Foundry and paste it into the box. Foundry checks it with Demiplane before saving it.
 
 You can also paste the token into **Settings > Module Settings > Demiplane PF2e Sync > Your Demiplane Token** and click **Validate token**.
 
