@@ -6,6 +6,7 @@ import {
   disableSceneCanvas,
   ensureModuleActive as activateModule,
   joinAsGamemaster,
+  joinAsPlayer,
   setSetting,
   startCoverage,
   testBaseUrl,
@@ -72,6 +73,19 @@ export async function loginAsGamemaster(page: Page): Promise<void> {
  */
 export async function loginAsGamemasterWithCanvas(page: Page): Promise<void> {
   await loginToWorld(page);
+}
+
+/**
+ * Joins the seeded world as its test player, with this browser's own
+ * Demiplane token stored the way a real player would have it. The scene
+ * canvas stays on: PF2e's directory context menu needs it (see
+ * loginAsGamemasterWithCanvas).
+ */
+export async function loginAsPlayer(page: Page): Promise<void> {
+  await startCoverage(page);
+  await page.goto(`${testBaseUrl()}/join`, { waitUntil: "domcontentloaded", timeout: 30_000 });
+  await joinAsPlayer(page);
+  await storeBrowserToken(page);
 }
 
 /**
