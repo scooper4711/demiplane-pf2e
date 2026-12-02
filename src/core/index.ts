@@ -11,7 +11,9 @@ export {
   EQUIPMENT_PACK,
   IMPORT_PLACEHOLDER_NAME,
   KOFI_URL,
+  NOT_PATHFINDER_MESSAGE,
   PF2E_ENGINE_SOURCE,
+  isPathfinderCharacter,
   SPELLS_PACK,
 } from "./config.js";
 export { debugLog } from "./debug-log.js";

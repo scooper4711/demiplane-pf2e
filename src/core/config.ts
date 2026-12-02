@@ -37,6 +37,19 @@ export const KOFI_URL = "https://ko-fi.com/coop207627";
  */
 export const PF2E_ENGINE_SOURCE = "pathfinder2e-v2";
 
+/** Shown when a Demiplane character belongs to another game. */
+export const NOT_PATHFINDER_MESSAGE =
+  "That Demiplane character isn't a Pathfinder Second Edition character, so it can't be imported here.";
+
+/**
+ * Whether a character read from Demiplane is a PF2e one. Only PF2e characters
+ * carry the PF2e engine cache, so a bare character ID from another game is
+ * caught here, before anything on the actor is replaced.
+ */
+export function isPathfinderCharacter(engineCacheIdsBySource: Record<string, unknown> | undefined): boolean {
+  return engineCacheIdsBySource !== undefined && PF2E_ENGINE_SOURCE in engineCacheIdsBySource;
+}
+
 /** Compendium pack keys referenced across the importer. */
 export const SPELLS_PACK = "pf2e.spells-srd";
 export const EQUIPMENT_PACK = "pf2e.equipment-srd";

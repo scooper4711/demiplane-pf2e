@@ -6,6 +6,9 @@ import { ExportManager } from "../../src/export/export-manager.js";
 import { syncClientToken } from "../../src/core/token-source.js";
 import { MODULE_ID } from "../../src/core/types.js";
 
+/** The cache key that marks a Demiplane character as PF2e. */
+const PF2E_CACHE = { "pathfinder2e-v2": [] };
+
 /**
  * Integration coverage for bearer-token (mis)management across the seam this
  * work converged: import and push share ONE real {@link DemiplaneClient} whose
@@ -75,7 +78,9 @@ function resolveGraphqlResponse(body: string): Record<string, unknown> {
       return { demiplane_user_character: [{ uuid: CHARACTER_ID }] };
     case "character_data":
       return {
-        demiplane_user_character: [{ data: { engines: [NAME_ENGINE], engineCacheIdsBySource: {} }, updated: UPDATED }],
+        demiplane_user_character: [
+          { data: { engines: [NAME_ENGINE], engineCacheIdsBySource: PF2E_CACHE }, updated: UPDATED },
+        ],
       };
     case "character_updated":
       return { demiplane_user_character: [{ updated: UPDATED }] };

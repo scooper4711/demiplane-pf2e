@@ -4,6 +4,9 @@ import { ImportOrchestrator } from "../../src/import/orchestrator.js";
 import { ChoiceSetHandler } from "../../src/import/choices/choice-set-handler.js";
 import { collectLoreNames } from "../../src/import/phases.js";
 
+/** The cache key that marks a Demiplane character as PF2e. */
+const PF2E_CACHE = { "pathfinder2e-v2": [] };
+
 /** The engine selection blob the default happy-path character read returns. */
 const DEFAULT_ENGINES = [
   {
@@ -56,7 +59,7 @@ function createMockClient(overrides: Record<string, unknown> = {}) {
     setToken: vi.fn(),
     isAuthenticated: vi.fn().mockReturnValue(true),
     validateToken: vi.fn().mockResolvedValue(undefined),
-    fetchCharacterData: vi.fn().mockResolvedValue({ engines: DEFAULT_ENGINES, engineCacheIdsBySource: {} }),
+    fetchCharacterData: vi.fn().mockResolvedValue({ engines: DEFAULT_ENGINES, engineCacheIdsBySource: PF2E_CACHE }),
     fetchCharacterJournals: vi.fn().mockResolvedValue([]),
     ...overrides,
   };
@@ -207,7 +210,7 @@ describe("ImportOrchestrator", () => {
     const client = createMockClient({
       fetchCharacterData: vi.fn().mockResolvedValue({
         engines: DEFAULT_ENGINES,
-        engineCacheIdsBySource: {},
+        engineCacheIdsBySource: PF2E_CACHE,
         updated: "2026-05-05T00:00:00.000Z",
       }),
     });
@@ -243,7 +246,15 @@ describe("ImportOrchestrator", () => {
       },
       {
         name: "empty engine list",
-        client: { fetchCharacterData: vi.fn().mockResolvedValue({ engines: [], engineCacheIdsBySource: {} }) },
+        client: { fetchCharacterData: vi.fn().mockResolvedValue({ engines: [], engineCacheIdsBySource: PF2E_CACHE }) },
+      },
+      {
+        name: "character from another game",
+        client: {
+          fetchCharacterData: vi
+            .fn()
+            .mockResolvedValue({ engines: DEFAULT_ENGINES, engineCacheIdsBySource: { common: [], shared: [] } }),
+        },
       },
     ];
 
@@ -269,7 +280,7 @@ describe("ImportOrchestrator", () => {
         validateToken: vi.fn(async () => void order.push("validate")),
         fetchCharacterData: vi.fn(async () => {
           order.push("read");
-          return { engines: DEFAULT_ENGINES, engineCacheIdsBySource: {} };
+          return { engines: DEFAULT_ENGINES, engineCacheIdsBySource: PF2E_CACHE };
         }),
       });
       const actor = createMockActor();

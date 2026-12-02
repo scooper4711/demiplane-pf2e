@@ -5,7 +5,7 @@
  */
 
 import { DemiplaneClient } from "@scooper4711/demiplane-api";
-import { toUserFacingSyncError } from "../core/index.js";
+import { NOT_PATHFINDER_MESSAGE, isPathfinderCharacter, toUserFacingSyncError } from "../core/index.js";
 
 export type CharacterPreview = { found: true; name: string; level: number } | { found: false; message: string };
 
@@ -28,6 +28,9 @@ export async function previewCharacter(
   client.setToken(token);
   try {
     const character = await client.fetchCharacterData(characterId);
+    if (!isPathfinderCharacter(character.engineCacheIdsBySource)) {
+      return { found: false, message: NOT_PATHFINDER_MESSAGE };
+    }
     return { found: true, name: character.name ?? "Unnamed character", level: character.level ?? 1 };
   } catch (error) {
     const raw = error instanceof Error ? error.message : String(error);

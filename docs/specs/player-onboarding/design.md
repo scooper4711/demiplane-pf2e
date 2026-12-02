@@ -73,5 +73,9 @@ they never open a dialog during play.
    If the import throws, the flag is removed only when all original items
    still exist; otherwise it stays so Update from Demiplane can finish.
 
+Both `previewCharacter()` and the orchestrator's read refuse a character
+without the `pathfinder2e-v2` engine cache, so another game's character is
+caught before anything is replaced.
+
 The sidebar import uses the same parser, token check and preview, and
 creates its actor only after the character was read.

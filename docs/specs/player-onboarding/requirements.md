@@ -30,3 +30,6 @@ getting a token must be guided inside Foundry, in plain language.
    non-technical players, with exactly one method.
 6. **Clear ownership errors.** A character the token's account doesn't own is
    reported as belonging to a different Demiplane account.
+7. **Pathfinder only.** A character from another Demiplane game is refused
+   after it is read and before anything on the actor changes, even when only
+   its bare ID was pasted.

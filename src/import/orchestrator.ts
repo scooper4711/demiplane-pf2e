@@ -25,6 +25,8 @@ import {
   readConfiguredToken,
   cleanToken,
   PF2E_ENGINE_SOURCE,
+  NOT_PATHFINDER_MESSAGE,
+  isPathfinderCharacter,
   computeEngineSig,
 } from "../core/index.js";
 
@@ -288,6 +290,10 @@ export class ImportOrchestrator {
       const character = await this.client.fetchCharacterData(characterId);
       if (character.engines.length === 0) {
         summary.errors.push(`Demiplane returned no data for character ${characterId}`);
+        return null;
+      }
+      if (!isPathfinderCharacter(character.engineCacheIdsBySource)) {
+        summary.errors.push(NOT_PATHFINDER_MESSAGE);
         return null;
       }
       const cacheEngineIds = character.engineCacheIdsBySource?.[PF2E_ENGINE_SOURCE] ?? [];
