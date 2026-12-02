@@ -1,5 +1,6 @@
 import { MODULE_ID, TOKEN_HELP_URL, toUserFacingSyncError } from "../core/index.js";
 import { DemiplaneClient, normalizeBearerToken } from "@scooper4711/demiplane-api";
+import { showTokenHelp } from "./token-dialog.js";
 import { registerSlugMappingSettings, getDemiplaneMappingAppClass } from "../mapping/index.js";
 
 import {
@@ -117,6 +118,12 @@ function enhanceTokenHint(html: SettingsHtml): void {
   link.target = "_blank";
   link.rel = "noopener";
   link.textContent = "How to get your token";
+  // Open the same steps the token prompt shows, inside Foundry. The README link
+  // stays as the href for a middle-click or a new tab.
+  link.addEventListener?.("click", (event: Event) => {
+    event.preventDefault();
+    void showTokenHelp();
+  });
   if (typeof doc.createTextNode === "function") hint.appendChild(doc.createTextNode(" "));
   hint.appendChild(link);
   hint.dataset.tokenHelpEnhanced = "true";
