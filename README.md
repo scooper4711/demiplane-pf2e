@@ -1,5 +1,5 @@
 ![GitHub Release](https://img.shields.io/github/v/release/scooper4711/demiplane-pf2e)
-![GitHub Downloads](https://img.shields.io/github/downloads/scooper4711/demiplane-pf2e/total)
+![Installs](https://img.shields.io/github/downloads/scooper4711/demiplane-pf2e/module.zip)
 ![Foundry v14+](https://img.shields.io/badge/Foundry-v14-informational)
 ![Forge Installs](https://img.shields.io/badge/dynamic/json?label=Forge%20Installs&query=package.installs&suffix=%25&url=https%3A%2F%2Fforge-vtt.com%2Fapi%2Fbazaar%2Fpackage%2Fdemiplane-pf2e&colorB=4aa94a)
 
