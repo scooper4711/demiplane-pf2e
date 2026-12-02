@@ -24,6 +24,9 @@ vi.mock("@scooper4711/demiplane-api", () => ({
   normalizeBearerToken: hoisted.normalizeBearerToken,
 }));
 
+const tokenHelp = vi.hoisted(() => ({ showTokenHelp: vi.fn() }));
+vi.mock("../../src/ui/token-dialog.js", () => tokenHelp);
+
 import { registerSettings } from "../../src/ui/settings.js";
 import { TOKEN_HELP_URL } from "../../src/core/token.js";
 
@@ -271,6 +274,23 @@ describe("settings", () => {
       expect(links).toHaveLength(1);
       expect(links[0]!.href).toBe(TOKEN_HELP_URL);
       expect(links[0]!.textContent).toBe("How to get your token");
+    });
+
+    it("opens the in-Foundry token help when the link is clicked", () => {
+      registerSettings();
+      const hintEl = { appendChild: vi.fn(), dataset: {} as Record<string, string> } as unknown as HTMLElement;
+      const group = { querySelector: vi.fn((sel: string) => (String(sel).includes("hint") ? hintEl : null)) };
+      const tokenField = { closest: vi.fn().mockReturnValue(group), querySelector: vi.fn() };
+      const htmlWithHint = {
+        querySelector: vi.fn((sel: string) => (String(sel).includes("demiplaneToken") ? tokenField : null)),
+      } as unknown as Parameters<NonNullable<ReturnType<typeof settingsCallback>>>[1];
+      settingsCallback()?.({}, htmlWithHint);
+
+      const preventDefault = vi.fn();
+      (button._handler as unknown as (event: { preventDefault: () => void }) => void)({ preventDefault });
+
+      expect(preventDefault).toHaveBeenCalled();
+      expect(tokenHelp.showTokenHelp).toHaveBeenCalled();
     });
   });
 
