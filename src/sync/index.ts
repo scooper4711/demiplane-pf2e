@@ -21,6 +21,7 @@ export {
   markConflictNotified,
   removeChoiceOverride,
   resetImportIssues,
+  clearAllIssues,
   setChoiceOverride,
   setUnmappedSlugs,
   setUnresolvedChoices,

@@ -8,7 +8,7 @@
 
 import { MODULE_ID } from "../core/index.js";
 import type { ImportCharacterFn } from "../flows/index.js";
-import { findActorLinkedTo, getLinkedCharacterId } from "../sync/index.js";
+import { clearAllIssues, findActorLinkedTo, getLinkedCharacterId } from "../sync/index.js";
 import { parseCharacterLinkInput } from "./character-link-input.js";
 import { previewCharacter, type CharacterPreview } from "./character-preview.js";
 import { escapeHtml } from "./html.js";
@@ -113,7 +113,7 @@ export function buildConfirmContent(actor: Actor, preview: FoundPreview): string
   return `
     <p><strong>Everything on ${escapeHtml(actor.name)} will be deleted</strong> and replaced with ${target}
       from Demiplane. That includes inventory and anything added by hand. This can't be undone.</p>
-    <p>${escapeHtml(actor.name)} has ${String(names.length)} items: ${describeItems(names)}</p>`;
+    <p>${escapeHtml(actor.name)} has ${String(names.length)} ${names.length === 1 ? "item" : "items"}: ${describeItems(names)}</p>`;
 }
 
 function describeItems(names: string[]): string {
@@ -124,7 +124,7 @@ function describeItems(names: string[]): string {
 
 /**
  * Links the actor and imports, replacing every item. If the import stopped
- * before deleting anything, the link is removed again so the actor is back as
+ * before changing any item, the link is removed again so the actor is back as
  * it was and the player can simply try again. If it failed partway, the link
  * stays so "Update from Demiplane" can finish the job.
  */
@@ -134,16 +134,32 @@ async function linkAndImport(
   token: string,
   importCharacter: ImportCharacterFn
 ): Promise<void> {
-  const originalIds = Array.from(actor.items, (item) => item.id);
+  const originalIds = Array.from(actor.items, (item) => item.id ?? "");
   await actor.setFlag(MODULE_ID, "characterId", characterId);
   try {
     const summary = await importCharacter(actor, characterId, token, { wipe: "all" });
-    if (summary.aborted) await actor.unsetFlag(MODULE_ID, "characterId");
+    if (summary.aborted) await unlink(actor);
   } catch (error) {
-    const untouched = originalIds.every((id) => actor.items.get(id ?? "") !== undefined);
-    if (untouched) await actor.unsetFlag(MODULE_ID, "characterId");
+    const untouched = hasSameItems(actor, originalIds);
+    if (untouched) await unlink(actor);
     const reason = error instanceof Error ? error.message : String(error);
     const outcome = untouched ? "Nothing on the character was changed." : "Try Update from Demiplane.";
     ui.notifications.error(`Connecting "${actor.name}" to Demiplane failed. ${outcome} (${reason})`);
   }
+}
+
+/**
+ * Whether the actor holds exactly the items it had before the import: none
+ * deleted and none added. Checking only for deletions would call an empty
+ * actor untouched even after the import filled it.
+ */
+export function hasSameItems(actor: Actor, originalIds: string[]): boolean {
+  const currentIds = Array.from(actor.items, (item) => item.id ?? "");
+  return currentIds.length === originalIds.length && originalIds.every((id) => currentIds.includes(id));
+}
+
+/** Takes the actor back to unlinked, without the failed attempt's issues. */
+async function unlink(actor: Actor): Promise<void> {
+  await actor.unsetFlag(MODULE_ID, "characterId");
+  clearAllIssues(actor);
 }

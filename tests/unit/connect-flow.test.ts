@@ -12,6 +12,7 @@ import {
   buildLinkPromptContent,
   canConnectToDemiplane,
   connectActorToDemiplane,
+  hasSameItems,
 } from "../../src/ui/connect-flow.js";
 import { buildConnectToDemiplaneOption } from "../../src/ui/actor-context-menu.js";
 
@@ -161,6 +162,7 @@ describe("connect-flow", () => {
     await connectActorToDemiplane(actor as never, vi.fn().mockResolvedValue(summary({ aborted: true })));
 
     expect(actor.unsetFlag).toHaveBeenCalledWith(MODULE_ID, "characterId");
+    expect(actor.flags[MODULE_ID]?.importIssues).toEqual([]);
   });
 
   it("unlinks and reports when the import throws before deleting anything", async () => {
@@ -187,6 +189,34 @@ describe("connect-flow", () => {
     expect(globalThis.ui.notifications.error).toHaveBeenCalledWith(expect.stringContaining("Update from Demiplane"));
   });
 
+  it("stays linked when an empty actor was filled before the import threw", async () => {
+    const items: Array<Record<string, unknown>> = [];
+    const actor = playerCharacter(items);
+    const importCharacter = vi.fn(async () => {
+      items.push({ id: "new1", name: "Longsword", type: "weapon" });
+      throw new Error("boom");
+    });
+
+    await connectActorToDemiplane(actor as never, importCharacter);
+
+    expect(actor.unsetFlag).not.toHaveBeenCalled();
+    expect(actor.flags[MODULE_ID]?.characterId).toBe(UUID);
+    expect(globalThis.ui.notifications.error).toHaveBeenCalledWith(expect.stringContaining("Update from Demiplane"));
+  });
+
+  describe("hasSameItems", () => {
+    it.each([
+      [[], [], true],
+      [["a"], ["a"], true],
+      [[], ["a"], false],
+      [["a"], [], false],
+      [["a"], ["b"], false],
+    ])("original %j, now %j: %s", (original, now, expected) => {
+      const actor = playerCharacter(now.map((id) => ({ id, name: id })));
+      expect(hasSameItems(actor as never, original)).toBe(expected);
+    });
+  });
+
   describe("buildConfirmContent", () => {
     it("warns that every item is deleted, escaping names and summarizing long lists", () => {
       const items = Array.from({ length: 10 }, (_, i) => ({ id: `i${i}`, name: `<b>Item ${i}</b>` }));
@@ -202,7 +232,7 @@ describe("connect-flow", () => {
     it("lists every name when there are only a few", () => {
       const html = buildConfirmContent(playerCharacter([{ id: "i1", name: "Rope" }]) as never, FOUND);
 
-      expect(html).toContain("1 items: Rope.");
+      expect(html).toContain("1 item: Rope.");
     });
   });
 

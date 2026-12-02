@@ -70,8 +70,13 @@ they never open a dialog during play.
    listing the first items by name. Cancel is the default button.
 6. Re-check ownership and duplicates, set the `characterId` flag, and
    import with `wipe: "all"`. An `aborted` import removes the flag again.
-   If the import throws, the flag is removed only when all original items
-   still exist; otherwise it stays so Update from Demiplane can finish.
+   If the import throws, the flag is removed only when the actor holds
+   exactly its original items (none deleted, none added); otherwise it stays
+   so Update from Demiplane can finish. Removing the flag also clears the
+   failed attempt's import issues.
+
+The sync pause's release finds its token by value, not through the actor's
+`characterId` flag, so a Connect that removed the flag still clears its mark.
 
 Both `previewCharacter()` and the orchestrator's read refuse a character
 without the `pathfinder2e-v2` engine cache, so another game's character is
