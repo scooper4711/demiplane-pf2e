@@ -23,9 +23,10 @@ globals. See [DESIGN §24](../../../docs/DESIGN.md#24-module-entrypoint-decompos
 exported: they are internal steps of the flows below, exercised directly
 by tests.
 
-| From            | Role                                                        | Names                                                                                                                                                                                       |
-| --------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sync-flows.ts` | Guarded import, manual export, conflict recovery + DI types | `importLinkedCharacter`, `exportLinkedCharacter`, `handlePushConflict`, `recoverStaleSyncPauses`, `ImportCharacterFn`, `ExportCharacterFn`, `SyncFlowDeps`, `ImportFlowOptions`, `WipeMode` |
+| From                 | Role                                                        | Names                                                                                                                                                                                       |
+| -------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sync-flows.ts`      | Guarded import, manual export, conflict recovery + DI types | `importLinkedCharacter`, `exportLinkedCharacter`, `handlePushConflict`, `recoverStaleSyncPauses`, `ImportCharacterFn`, `ExportCharacterFn`, `SyncFlowDeps`, `ImportFlowOptions`, `WipeMode` |
+| `disconnect-flow.ts` | Unlink an actor, keeping its items                          | `disconnectLinkedCharacter`, `DisconnectCharacterFn`                                                                                                                                        |
 
 ## How it works
 

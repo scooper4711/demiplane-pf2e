@@ -110,6 +110,16 @@ export class ExportManager {
     this.changeBuffer.resume(characterId);
   }
 
+  /**
+   * Drops every change queued for a character without pushing it, and stops
+   * its pending debounce. Used when an actor is disconnected from Demiplane:
+   * edits made while it was linked must not reach Demiplane afterwards.
+   */
+  discardPending(characterId: string): void {
+    this.changeBuffer.clearDebounceTimer(characterId);
+    this.changeBuffer.clear(characterId);
+  }
+
   queueChange(actor: Actor, field: string, value: number | string): void {
     this.changeBuffer.queueChange(actor, field, value);
   }

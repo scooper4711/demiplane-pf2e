@@ -1241,6 +1241,21 @@ describe("ExportManager", () => {
     });
   });
 
+  describe("discardPending", () => {
+    it("drops queued changes so the debounce pushes nothing", async () => {
+      const client = createMockClient();
+      const manager = new ExportManager(client as never);
+      const actor = createMockActor();
+
+      manager.queueChange(actor as never, "character_hit-points_current", 25);
+      manager.discardPending("char-123");
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      expect(manager.hasPendingChanges("char-123")).toBe(false);
+      expect(client.updateCharacter).not.toHaveBeenCalled();
+    });
+  });
+
   describe("suspend during import", () => {
     it("ignores queued changes and drops pending state while suspended", () => {
       const client = createMockClient();

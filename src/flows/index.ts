@@ -16,3 +16,4 @@ export {
   importLinkedCharacter,
   recoverStaleSyncPauses,
 } from "./sync-flows.js";
+export { DisconnectCharacterFn, disconnectLinkedCharacter } from "./disconnect-flow.js";
