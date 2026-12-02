@@ -24,13 +24,13 @@ export function buildTokenHelpHtml(): string {
         <li>Install ${link(TOKEN_EXTENSION_URL, "Access Token Grabber")}. Click <strong>Add to Chrome</strong>.</li>
         <li>Open ${link(DEMIPLANE_APP_URL, "Demiplane")} and sign in with the account that owns your character.</li>
         <li>Open your character sheet on Demiplane. If it was already open, reload the page.</li>
-        <li>Click the puzzle piece at the top right of Chrome, then click <strong>Access Token Grabber</strong>.</li>
-        <li>Copy the token it shows. It is a long line of letters, numbers and dots.
-          If it starts with "Bearer", that's fine.</li>
+        <li>Click the puzzle piece at the top right of Chrome, then click <strong>Access Token Grabber</strong>.
+          It copies your token for you and says "The most recent token has been copied to your clipboard".</li>
+        <li>If it doesn't say that, click the copy button next to the line that starts with "Bearer".</li>
         <li>Come back to Foundry and paste it into the box. Foundry checks it with Demiplane before saving it.</li>
       </ol>
       <p>Your token works like a password. Don't share it with anyone, not even your GM.
         It is saved only in this browser.</p>
-      <p>Tokens expire. When yours does, Foundry asks you for a new one. Repeat these steps.</p>
+      <p>A token lasts about a day. When yours runs out, Foundry asks you for a new one. Repeat these steps.</p>
     </div>`;
 }

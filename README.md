@@ -141,8 +141,8 @@ Foundry shows these same steps whenever it needs your token, and from the **How 
 1. Install [Access Token Grabber](https://chromewebstore.google.com/detail/access-token-grabber/dmdogmnoogmaabbeemfjolaohpimiiif). Click **Add to Chrome**.
 2. Open [Demiplane](https://app.demiplane.com) and sign in with the account that owns your character.
 3. Open your character sheet on Demiplane. If it was already open, reload the page.
-4. Click the puzzle piece at the top right of Chrome, then click **Access Token Grabber**.
-5. Copy the token it shows. It is a long line of letters, numbers and dots. If it starts with `Bearer `, that's fine.
+4. Click the puzzle piece at the top right of Chrome, then click **Access Token Grabber**. It copies your token for you and says "The most recent token has been copied to your clipboard".
+5. If it doesn't say that, click the copy button next to the line that starts with `Bearer`.
 6. Come back to Foundry and paste it into the box. Foundry checks it with Demiplane before saving it.
 
 You can also paste the token into **Settings > Module Settings > Demiplane PF2e Sync > Your Demiplane Token** and click **Validate token**.
@@ -166,7 +166,7 @@ You can also paste the token into **Settings > Module Settings > Demiplane PF2e 
 
 </details>
 
-The token is stored only in your browser, never in the Foundry world, so other players and the GM can't see it. Treat it like a password and don't share it. Demiplane tokens expire; when yours does, Foundry asks you for a new one.
+The token is stored only in your browser, never in the Foundry world, so other players and the GM can't see it. Treat it like a password and don't share it. A Demiplane token lasts about a day; when yours runs out, Foundry asks you for a new one.
 
 When several people are connected, changes to a character are pushed to Demiplane from its owner's browser, using the owner's token. The GM's browser only pushes when no player who owns the character is connected, which works for characters the GM owns on Demiplane.
 
