@@ -139,7 +139,7 @@ test.describe("Module UI interactions", () => {
     await prompt.locator("button[data-action='ok']").click();
 
     // The invalid reference is reported and no actor is created.
-    await expect(page.locator("#notifications li.error")).toContainText("Invalid Demiplane character");
+    await expect(page.locator("#notifications li.error")).toContainText("doesn't look like a link");
   });
 
   test("settings token validation button validates the configured token", async () => {

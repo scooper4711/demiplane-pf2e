@@ -1,54 +1,40 @@
 import { describe, it, expect } from "vitest";
 import { parseCharacterLinkInput } from "../../src/ui/character-link-input.js";
 
+const UUID = "a1b2c3d4-e5f6-7890-abcd-ef1234567890";
+const SHEET = "https://app.demiplane.com/nexus/pathfinder2e/character-sheet";
+
 describe("parseCharacterLinkInput", () => {
   it.each([
-    ["a bare UUID", "a1b2c3d4-e5f6-7890-abcd-ef1234567890"],
-    ["uppercase UUID", "A1B2C3D4-E5F6-7890-ABCD-EF1234567890"],
-    [
-      "a full Demiplane URL",
-      "https://app.demiplane.com/nexus/pathfinder2e/character-sheet/a1b2c3d4-e5f6-7890-abcd-ef1234567890",
-    ],
-    ["whitespace-padded input", "  a1b2c3d4-e5f6-7890-abcd-ef1234567890  "],
+    ["a bare UUID", UUID],
+    ["uppercase UUID", UUID.toUpperCase()],
+    ["a full Demiplane URL", `${SHEET}/${UUID}`],
+    ["a URL with a trailing slash", `${SHEET}/${UUID}/`],
+    ["a URL with a query and fragment", `${SHEET}/${UUID}?tab=feats#top`],
+    ["a URL with a sub-page after the UUID", `${SHEET}/${UUID}/inventory`],
+    ["a URL without the scheme", `app.demiplane.com/nexus/pathfinder2e/character-sheet/${UUID}`],
+    ["whitespace-padded input", `  ${UUID}  `],
   ])("accepts %s", (_label, input) => {
-    const result = parseCharacterLinkInput(input);
-    expect(result).toEqual({
-      valid: true,
-      uuid: "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
-    });
+    expect(parseCharacterLinkInput(input)).toEqual({ valid: true, uuid: UUID });
   });
 
   it.each([
-    ["empty input", ""],
-    ["whitespace-only input", "   "],
-    ["invalid UUID format", "not-a-uuid"],
-    [
-      "a URL with wrong domain",
-      "https://wrong.com/nexus/pathfinder2e/character-sheet/a1b2c3d4-e5f6-7890-abcd-ef1234567890",
-    ],
-  ])("rejects %s", (_label, input) => {
+    ["empty input", "", "Paste the address"],
+    ["whitespace-only input", "   ", "Paste the address"],
+    ["invalid UUID format", "not-a-uuid", "doesn't look like a link"],
+    ["UUID with wrong segment lengths", "a1b2c3d4-e5f6-7890-abcd-ef12345678", "doesn't look like a link"],
+    ["a URL with wrong domain", `https://wrong.com/nexus/pathfinder2e/character-sheet/${UUID}`, "doesn't look"],
+    ["a look-alike domain", `https://demiplane.com.evil.example/nexus/pathfinder2e/character-sheet/${UUID}`, "doesn't"],
+    ["text around a UUID", `my character is ${UUID}`, "doesn't look like a link"],
+    ["a character from another game", `https://app.demiplane.com/nexus/dnd5e/character-sheet/${UUID}`, "dnd5e"],
+  ])("rejects %s", (_label, input, message) => {
     const result = parseCharacterLinkInput(input);
     expect(result.valid).toBe(false);
+    if (!result.valid) expect(result.error).toContain(message);
   });
 
-  it("rejects UUID with wrong segment lengths", () => {
-    const result = parseCharacterLinkInput("a1b2c3d4-e5f6-7890-abcd-ef12345678");
-    expect(result.valid).toBe(false);
-  });
-
-  it("rejects URL with trailing path segments after UUID", () => {
-    const result = parseCharacterLinkInput(
-      "https://app.demiplane.com/nexus/pathfinder2e/character-sheet/a1b2c3d4-e5f6-7890-abcd-ef1234567890/extra"
-    );
-    expect(result.valid).toBe(false);
-  });
-
-  it("returns error message describing expected formats on invalid input", () => {
+  it("tells the user what a good address starts with", () => {
     const result = parseCharacterLinkInput("garbage");
-    expect(result.valid).toBe(false);
-    if (!result.valid) {
-      expect(result.error).toContain("xxxx");
-      expect(result.error).toContain("https://app.demiplane.com/nexus/pathfinder2e/character-sheet/");
-    }
+    expect(result.valid ? "" : result.error).toContain(`${SHEET}/`);
   });
 });

@@ -2,6 +2,7 @@ import { MODULE_ID, DEMIPLANE_SHEET_BASE, IMPORT_PLACEHOLDER_NAME } from "../cor
 
 import { findActorLinkedTo } from "../sync/index.js";
 import type { ImportCharacterFn } from "../flows/index.js";
+import { parseCharacterLinkInput } from "./character-link-input.js";
 import { previewCharacter } from "./character-preview.js";
 import { ensureWorkingToken } from "./token-dialog.js";
 
@@ -10,12 +11,6 @@ import { ensureWorkingToken } from "./token-dialog.js";
  * module entrypoint so the branching (invalid input, already linked, missing
  * token, cancelled dialog, import errors) is unit-testable without Foundry.
  */
-
-export function extractCharacterId(input: string): string | null {
-  const uuidPattern = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
-  const match = uuidPattern.exec(input);
-  return match ? match[0] : null;
-}
 
 /** Dialog body for the import prompt. The submitted `characterRef` comes back parsed. */
 export function buildImportPromptContent(): string {
@@ -45,11 +40,12 @@ export async function onImportButtonClick(importCharacter: ImportCharacterFn): P
 
   if (!result) return;
 
-  const characterId = extractCharacterId(result.characterRef.trim());
-  if (!characterId) {
-    ui.notifications?.error("Invalid Demiplane character UUID or URL.");
+  const parsed = parseCharacterLinkInput(result.characterRef);
+  if (!parsed.valid) {
+    ui.notifications?.error(parsed.error);
     return;
   }
+  const characterId = parsed.uuid;
 
   const alreadyLinked = findActorLinkedTo(characterId);
   if (alreadyLinked) {

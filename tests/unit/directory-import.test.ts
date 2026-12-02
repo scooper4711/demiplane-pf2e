@@ -1,11 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { installFoundryMocks, createMockActor } from "./foundry-mocks.js";
-import {
-  buildImportPromptContent,
-  canImportCharacters,
-  extractCharacterId,
-  onImportButtonClick,
-} from "../../src/ui/directory-import.js";
+import { buildImportPromptContent, canImportCharacters, onImportButtonClick } from "../../src/ui/directory-import.js";
 import { DEMIPLANE_SHEET_BASE } from "../../src/core/config.js";
 import { MODULE_ID } from "../../src/core/types.js";
 
@@ -34,24 +29,6 @@ describe("directory-import", () => {
     installFoundryMocks();
     globalThis.foundry.applications.api.DialogV2 = { input: vi.fn() };
     globalThis.Actor.create = vi.fn();
-  });
-
-  describe("extractCharacterId", () => {
-    it("extracts a bare UUID", () => {
-      expect(extractCharacterId(UUID)).toBe(UUID);
-    });
-
-    it("extracts a UUID embedded in a Demiplane URL", () => {
-      expect(extractCharacterId(`${DEMIPLANE_SHEET_BASE}/character/${UUID}?foo=bar`)).toBe(UUID);
-    });
-
-    it("is case-insensitive", () => {
-      expect(extractCharacterId(UUID.toUpperCase())).toBe(UUID.toUpperCase());
-    });
-
-    it.each(["", "not-a-uuid", "123", "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"])("returns null for %j", (input) => {
-      expect(extractCharacterId(input)).toBeNull();
-    });
   });
 
   describe("buildImportPromptContent", () => {
@@ -97,7 +74,9 @@ describe("directory-import", () => {
 
       await onImportButtonClick(importCharacter);
 
-      expect(globalThis.ui.notifications.error).toHaveBeenCalledWith("Invalid Demiplane character UUID or URL.");
+      expect(globalThis.ui.notifications.error).toHaveBeenCalledWith(
+        expect.stringContaining("doesn't look like a link")
+      );
       expect(importCharacter).not.toHaveBeenCalled();
     });
 
