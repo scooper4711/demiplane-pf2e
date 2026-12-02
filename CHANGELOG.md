@@ -5,6 +5,89 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-02
+
+### Added
+
+- Tell players to ask their GM about unmatched items
+- Add Disconnect from Demiplane to the actor context menu
+- Add a flow that disconnects an actor from Demiplane
+- Let players connect their own character to Demiplane
+- Ask for a token when an update or import needs one
+- Guide players through getting their Demiplane token
+- Check a Demiplane token and explain what is wrong
+- Push from the owning player's browser first
+- Keep each user's Demiplane token in their own browser
+- Point token errors at the user's own token setting
+
+### Fixed
+
+- Let a player's import skip saving the GM's mappings
+- Refuse only characters that name another game
+- Remove the sidebar placeholder actor when the import aborts
+- Keep the link when a failed Connect already changed the actor
+- Clear the sync mark even after the actor lost its link
+- Refuse a Demiplane character from another game
+- Tell a mangled token apart from an expired or offline one
+- Accept a Demiplane address however it is pasted
+- Clear the actor only after Demiplane was read
+- Read the character before an import writes anything
+
+### Changed
+
+- Count module.zip downloads in the README badge
+- Cover a player import without mappings and Disconnect live
+- Match the token steps to what Access Token Grabber shows
+- Say a token has dots and is checked before it is saved
+- Cover read-before-delete and Connect to Demiplane live
+- Cover the settings token help link
+- Describe connecting characters and the token prompt
+- Use the flows' import types in the directory icon
+- Add player onboarding and safe import spec
+- Describe per-player Demiplane tokens
+- Store the browser token in integration tests
+- Share one missing-token message across entry points
+- Add per-player Demiplane token spec
+- Group Dependabot security updates
+- bump source-map-js from 1.2.1 to 1.2.2
+- bump proxy-addr from 2.0.7 to 2.0.8
+- bump @modelcontextprotocol/sdk from 1.30.0 to 1.31.0
+- bump hono from 4.13.5 to 4.13.13
+- bump ip-address from 10.7.0 to 10.7.3
+- bump dompurify from 3.4.14 to 3.4.16
+- Use foundry-test-kit document helpers in integration tests
+- Describe running integration tests with foundry-test-kit
+- Run integration tests on foundry-test-kit
+- Run integration tests per game system world
+- Boot integration tests without the scene canvas
+- Format staged files with lint-staged
+- bump fast-uri from 3.1.6 to 3.1.8
+- Lift ARCHITECTURE diagrams to package level, detail to modules
+- Restore CHARACTER-RECORD and star-finder notes to untracked
+- Record package layout and add per-module DESIGN.md files
+- Enforce package boundaries on commit and in CI
+- Minimize package surfaces with curated barrels and dep rules
+- Split import package into domain sub-packages
+- Repackage flat src layout into cohesive packages
+- extract single-mapping merge from import loop
+- extract feature-pick collection and slug matching
+- extract cantrip-count predicate from repertoire sum
+- split granted-subfeature extraction into validators
+- extract granted-spell bucket routing from categorize
+- pin CI runners to ubuntu-24.04 ahead of ubuntu-latest migration
+- extract slot-bucket assignment from expression
+- extract nested template literal in ikon assignment log
+- extract nested ternary in push-button tooltip
+- mark never-reassigned static handler state readonly
+- drop redundant credential skip already covered by describe
+- prefer dataset over setAttribute for data attributes
+- parameterize orchestrator import-failure cases
+- replace backtracking regexes with linear string scans
+- pass MatcherContext to findMatchInChoices
+- bump zod in the prod-minor-patch group across 1 directory
+
+[1.1.0]: https://github.com/scooper4711/demiplane-pf2e/releases/tag/v1.1.0
+
 ## [1.0.0] - 2026-09-21
 
 ### Added
