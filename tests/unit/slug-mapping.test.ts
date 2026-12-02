@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { installFoundryMocks, createMockPack } from "./foundry-mocks.js";
 import {
   registerSlugMappingSettings,
@@ -83,6 +83,25 @@ describe("slug-mapping", () => {
   it("records a resolution when the slug is new", async () => {
     await recordResolvedMapping("equipment", "auto-resolved", { uuid: EQUIPMENT_UUID, name: "Half Plate" });
     expect(getMapping("equipment", "auto-resolved")).toEqual({ uuid: EQUIPMENT_UUID, name: "Half Plate" });
+  });
+
+  it("skips recording for a player, who can't change world settings", async () => {
+    globalThis.game.user = { id: "player", isGM: false, can: () => false };
+
+    await recordResolvedMapping("equipment", "player-found", { uuid: EQUIPMENT_UUID, name: "Half Plate" });
+
+    expect(globalThis.game.settings.set).not.toHaveBeenCalled();
+    expect(getMapping("equipment", "player-found")).toBeUndefined();
+  });
+
+  it("keeps going when the setting can't be saved", async () => {
+    globalThis.game.settings.set.mockRejectedValueOnce(new Error("lacks permission to update Setting"));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    await expect(
+      recordResolvedMapping("equipment", "save-fails", { uuid: EQUIPMENT_UUID, name: "Half Plate" })
+    ).resolves.toBeUndefined();
+    expect(warn).toHaveBeenCalled();
   });
 
   it("leaves an existing mapping untouched when recording", async () => {

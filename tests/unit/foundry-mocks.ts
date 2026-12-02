@@ -166,6 +166,8 @@ export function installFoundryMocks(packMap: Record<string, ReturnType<typeof cr
     packs,
     actors: { get: vi.fn(), getName: vi.fn() },
     world: { id: "test-world" },
+    // A GM by default; tests about players replace it.
+    user: { id: "gm-user", isGM: true, can: () => true },
     modules: { get: vi.fn() },
     settings: {
       get: vi.fn((_module: string, key: string) => settingStore.get(key)),

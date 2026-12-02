@@ -87,3 +87,10 @@ a new or older-format PF2e character may lack the PF2e cache.
 The sidebar import uses the same parser, token check and preview, and
 creates its actor only after the character was read. If the import still
 aborts, the placeholder actor is deleted.
+
+## Imports run by players
+
+The mapping tables are world settings, which only a GM may change. When a
+player's import resolves an item through the compendium, it uses the match
+but doesn't record it as a mapping (`recordResolvedMapping` checks
+`SETTINGS_MODIFY`). A failed recording is logged and never stops an import.
