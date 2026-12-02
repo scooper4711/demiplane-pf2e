@@ -73,5 +73,8 @@ export async function onImportButtonClick(importCharacter: ImportCharacterFn): P
   await actor.setFlag(MODULE_ID, "characterId", characterId);
   // The start ("importing, don't modify…") and completion/error toasts are shown
   // by importLinkedCharacter, so every import path reports consistently.
-  await importCharacter(actor, characterId, token);
+  const summary = await importCharacter(actor, characterId, token);
+  // The read passed a moment ago, but can still fail here (an expired token, a
+  // dropped connection). The placeholder holds nothing, so don't leave it.
+  if (summary.aborted) await actor.delete();
 }

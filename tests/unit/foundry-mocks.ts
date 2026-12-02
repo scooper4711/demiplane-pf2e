@@ -116,6 +116,7 @@ export function createMockActor(initialData: { name?: string; items?: Array<Reco
       items.push(...created);
       return created;
     }),
+    delete: vi.fn().mockResolvedValue(undefined),
     deleteEmbeddedDocuments: vi.fn().mockImplementation(async (_type: string, ids: string[]) => {
       for (const id of ids) {
         const idx = items.findIndex((i) => i.id === id || i._id === id);

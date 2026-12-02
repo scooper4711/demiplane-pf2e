@@ -145,6 +145,21 @@ describe("directory-import", () => {
       // Start/completion toasts are the shared importLinkedCharacter's job now,
       // so the button flow just links and delegates.
       expect(importCharacter).toHaveBeenCalledWith(actor, UUID, TOKEN);
+      expect(actor.delete).not.toHaveBeenCalled();
+    });
+
+    it("removes the placeholder actor when the import aborted", async () => {
+      const importCharacter = vi.fn().mockResolvedValue(summary({ aborted: true }));
+      dialogInput({ characterRef: UUID });
+      globalThis.game.actors.contents = [];
+      tokenPrompt.ensureWorkingToken.mockResolvedValue(TOKEN);
+      preview.previewCharacter.mockResolvedValue({ found: true, name: "Valeros", level: 5 });
+      const actor = createMockActor({ name: "Importing..." });
+      globalThis.Actor.create.mockResolvedValue(actor);
+
+      await onImportButtonClick(importCharacter);
+
+      expect(actor.delete).toHaveBeenCalled();
     });
   });
 });

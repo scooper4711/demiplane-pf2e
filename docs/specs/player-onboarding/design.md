@@ -83,4 +83,5 @@ without the `pathfinder2e-v2` engine cache, so another game's character is
 caught before anything is replaced.
 
 The sidebar import uses the same parser, token check and preview, and
-creates its actor only after the character was read.
+creates its actor only after the character was read. If the import still
+aborts, the placeholder actor is deleted.
