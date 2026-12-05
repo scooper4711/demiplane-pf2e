@@ -32,6 +32,7 @@ describe("disconnectLinkedCharacter", () => {
       engineSig: "sig",
       importIssues: ["x"],
       choiceOverrides: { a: "b" },
+      writeLevel: "session",
     });
     actor.flags[MODULE_ID].unrelated = "kept";
 
@@ -39,7 +40,7 @@ describe("disconnectLinkedCharacter", () => {
 
     expect(actor.flags[MODULE_ID]).toEqual({ unrelated: "kept" });
     expect(order.at(-1)).toBe("characterId");
-    expect(order).toHaveLength(5); // only the flags that were set
+    expect(order).toHaveLength(6); // only the flags that were set
     expect(Array.from(actor.items)).toHaveLength(1);
   });
 

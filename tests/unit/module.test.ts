@@ -54,6 +54,18 @@ describe("module entrypoint", () => {
     return calls.filter((c) => c[0] === event).map((c) => c[1]);
   }
 
+  /** A linked character at a level that writes, owned by nobody but the GM. */
+  function writingActor() {
+    const flags: Record<string, unknown> = { characterId: "uuid-writes", writeLevel: "story" };
+    return { id: "w1", getFlag: (_s: string, key: string) => flags[key], testUserPermission: () => false };
+  }
+
+  /** Puts a writing character in the world, seen by a GM. */
+  function worldWithWritingCharacter(): void {
+    globalThis.game.actors.contents = [writingActor()];
+    (globalThis as unknown as { game: { user: unknown } }).game.user = { id: "gm", isGM: true, can: () => true };
+  }
+
   function onceHook(event: string): ((...args: unknown[]) => void) | undefined {
     const calls = hooksOnce.mock.calls as Array<[string, (...args: unknown[]) => void]>;
     return calls.find((c) => c[0] === event)?.[1];
@@ -107,7 +119,7 @@ describe("module entrypoint", () => {
     expect(onHook("renderSettingsConfig")).toBeDefined();
   });
 
-  it("initializes the module on ready without auto-sync or a stored token", async () => {
+  it("initializes the module on ready without a writing character or a stored token", async () => {
     await onceHook("ready")?.();
 
     expect(typeof onHook("createActor")).toBe("function");
@@ -119,8 +131,8 @@ describe("module entrypoint", () => {
     expect(typeof onHook("deleteItem")).toBe("function");
   });
 
-  it("shows the pre-release warning when auto-sync is enabled at ready", async () => {
-    await globalThis.game.settings.set("demiplane-pf2e", "syncWriteLevel", "story");
+  it("shows the pre-release warning when a linked character writes at ready", async () => {
+    worldWithWritingCharacter();
     globalThis.game.modules.get = () => ({ version: "0.9.0-beta.1" });
     const prompt = globalThis.foundry.applications.api.DialogV2.prompt;
     prompt.mockClear();
@@ -130,11 +142,11 @@ describe("module entrypoint", () => {
     expect(prompt).toHaveBeenCalledWith(
       expect.objectContaining({ window: expect.objectContaining({ title: expect.stringContaining("Pre-Release") }) })
     );
-    await globalThis.game.settings.set("demiplane-pf2e", "syncWriteLevel", "read-only");
+    globalThis.game.actors.contents = [];
   });
 
   it("finishes initialization even while the pre-release warning is still open", async () => {
-    await globalThis.game.settings.set("demiplane-pf2e", "syncWriteLevel", "story");
+    worldWithWritingCharacter();
     globalThis.game.modules.get = () => ({ version: "0.9.0-beta.1" });
     const prompt = globalThis.foundry.applications.api.DialogV2.prompt;
     // The warning never resolves (user hasn't dismissed it). Initialization must
@@ -152,7 +164,56 @@ describe("module entrypoint", () => {
 
     prompt.mockResolvedValue(undefined);
     globalThis.game.modules.get = () => undefined;
+    globalThis.game.actors.contents = [];
+  });
+
+  it("does not warn a player about characters they don't own", async () => {
+    worldWithWritingCharacter();
+    (globalThis as unknown as { game: { user: unknown } }).game.user = { id: "p1", isGM: false, can: () => false };
+    globalThis.game.modules.get = () => ({ version: "0.9.0-beta.1" });
+    vi.stubGlobal("CONST", { DOCUMENT_OWNERSHIP_LEVELS: { OWNER: 3 } });
+    const prompt = globalThis.foundry.applications.api.DialogV2.prompt;
+    prompt.mockClear();
+
+    await onceHook("ready")?.();
+
+    expect(prompt).not.toHaveBeenCalled();
+    globalThis.game.modules.get = () => undefined;
+    globalThis.game.actors.contents = [];
+  });
+
+  it("moves the retired world level onto linked characters at ready", async () => {
+    const unstamped = {
+      id: "u1",
+      getFlag: (_s: string, key: string) => (key === "characterId" ? "uuid-u" : undefined),
+      setFlag: vi.fn().mockResolvedValue(undefined),
+    };
+    globalThis.game.actors.contents = [unstamped];
+    (globalThis as unknown as { game: Record<string, unknown> }).game.user = { id: "gm", isGM: true, can: () => true };
+    (globalThis as unknown as { game: Record<string, unknown> }).game.users = [{ id: "gm", isGM: true, active: true }];
+    await globalThis.game.settings.set("demiplane-pf2e", "syncWriteLevel", "session");
+
+    await onceHook("ready")?.();
+
+    expect(unstamped.setFlag).toHaveBeenCalledWith("demiplane-pf2e", "writeLevel", "session");
+    expect(globalThis.game.settings.get("demiplane-pf2e", "syncWriteLevel")).toBe("read-only");
+    delete (globalThis as unknown as { game: Record<string, unknown> }).game.users;
+    globalThis.game.actors.contents = [];
+  });
+
+  it("keeps starting up when moving the world level fails", async () => {
+    globalThis.game.actors.contents = [];
+    (globalThis as unknown as { game: Record<string, unknown> }).game.user = { id: "gm", isGM: true, can: () => true };
+    (globalThis as unknown as { game: Record<string, unknown> }).game.users = [{ id: "gm", isGM: true, active: true }];
+    await globalThis.game.settings.set("demiplane-pf2e", "syncWriteLevel", "story");
+    const set = globalThis.game.settings.set;
+    globalThis.game.settings.set = vi.fn().mockRejectedValue(new Error("no write"));
+
+    await expect(onceHook("ready")?.()).resolves.toBeUndefined();
+
+    globalThis.game.settings.set = set;
     await globalThis.game.settings.set("demiplane-pf2e", "syncWriteLevel", "read-only");
+    delete (globalThis as unknown as { game: Record<string, unknown> }).game.users;
   });
 
   it.each([
@@ -161,7 +222,7 @@ describe("module entrypoint", () => {
     ["2.1.0-beta.3", true],
     [undefined, false],
   ])("warns at ready only for beta and development builds (version %j)", async (version, shouldWarn) => {
-    await globalThis.game.settings.set("demiplane-pf2e", "syncWriteLevel", "story");
+    worldWithWritingCharacter();
     globalThis.game.modules.get = () => (version === undefined ? undefined : { version });
     const prompt = globalThis.foundry.applications.api.DialogV2.prompt;
     prompt.mockClear();
@@ -176,7 +237,7 @@ describe("module entrypoint", () => {
       expect(prompt).not.toHaveBeenCalled();
     }
     globalThis.game.modules.get = () => undefined;
-    await globalThis.game.settings.set("demiplane-pf2e", "syncWriteLevel", "read-only");
+    globalThis.game.actors.contents = [];
   });
 
   it("stores a newly configured token on clientSettingChanged", async () => {
@@ -229,37 +290,6 @@ describe("module entrypoint", () => {
       expect(info).not.toHaveBeenCalledWith(expect.stringContaining("shared Demiplane token"));
       info.mockRestore();
     });
-  });
-
-  it("re-shows the pre-release warning when auto-sync is switched on", async () => {
-    await onceHook("ready")?.();
-    await globalThis.game.settings.set("demiplane-pf2e", "syncWriteLevel", "story");
-    globalThis.game.modules.get = () => ({ version: "0.9.0-beta.1" });
-    const prompt = globalThis.foundry.applications.api.DialogV2.prompt;
-    prompt.mockClear();
-
-    for (const cb of onHooks("updateSetting")) {
-      await cb({ key: "demiplane-pf2e.syncWriteLevel" });
-    }
-
-    expect(prompt).toHaveBeenCalled();
-    await globalThis.game.settings.set("demiplane-pf2e", "syncWriteLevel", "read-only");
-  });
-
-  it("stays silent when auto-sync is switched on in a release build", async () => {
-    await onceHook("ready")?.();
-    await globalThis.game.settings.set("demiplane-pf2e", "syncWriteLevel", "story");
-    globalThis.game.modules.get = () => ({ version: "1.0.0" });
-    const prompt = globalThis.foundry.applications.api.DialogV2.prompt;
-    prompt.mockClear();
-
-    for (const cb of onHooks("updateSetting")) {
-      await cb({ key: "demiplane-pf2e.syncWriteLevel" });
-    }
-
-    expect(prompt).not.toHaveBeenCalled();
-    globalThis.game.modules.get = () => undefined;
-    await globalThis.game.settings.set("demiplane-pf2e", "syncWriteLevel", "read-only");
   });
 
   it("ignores unrelated setting updates", async () => {

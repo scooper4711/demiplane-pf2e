@@ -13,12 +13,13 @@ import type { SyncFlowDeps } from "./sync-flows.js";
 export type DisconnectCharacterFn = (actor: Actor) => Promise<void>;
 
 /**
- * The actor flags that belong to its Demiplane link: the link itself, the
- * sync baseline, the sync marks, the issue lists and the player's choice picks
+ * The actor flags that belong to its Demiplane link: the link itself, its
+ * write level, the sync baseline, the sync marks, the issue lists and the player's choice picks
  * for that character. Item flags stay: they describe where an item came from.
  */
 const LINK_FLAGS = [
   "characterId",
+  "writeLevel",
   "lastUpdated",
   "engineSig",
   "lastImportTimestamp",

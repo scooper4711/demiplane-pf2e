@@ -37,6 +37,12 @@ describe("directory-import", () => {
       expect(content).toContain('name="characterRef"');
       expect(content).toContain(DEMIPLANE_SHEET_BASE);
     });
+
+    it("offers the write level, Read-only preselected", () => {
+      const content = buildImportPromptContent();
+      expect(content).toContain('name="writeLevel"');
+      expect(content).toContain('<option value="read-only" selected>');
+    });
   });
 
   describe("canImportCharacters", () => {
@@ -142,10 +148,34 @@ describe("directory-import", () => {
 
       expect(globalThis.Actor.create).toHaveBeenCalledWith({ name: "Importing...", type: "character" });
       expect(actor.setFlag).toHaveBeenCalledWith(MODULE_ID, "characterId", UUID);
+      expect(actor.setFlag).toHaveBeenCalledWith(MODULE_ID, "writeLevel", "read-only");
       // Start/completion toasts are the shared importLinkedCharacter's job now,
       // so the button flow just links and delegates.
       expect(importCharacter).toHaveBeenCalledWith(actor, UUID, TOKEN);
       expect(actor.delete).not.toHaveBeenCalled();
+    });
+
+    it("stores the chosen level before linking, and wires the level hint", async () => {
+      const importCharacter = vi.fn().mockResolvedValue(summary());
+      const querySelector = vi.fn(() => null);
+      globalThis.foundry.applications.api.DialogV2.input.mockImplementation(
+        async (opts: { render: (e: unknown, d: unknown) => void }) => {
+          opts.render({}, { element: { querySelector } });
+          return { characterRef: UUID, writeLevel: "story" };
+        }
+      );
+      globalThis.game.actors.contents = [];
+      tokenPrompt.ensureWorkingToken.mockResolvedValue(TOKEN);
+      preview.previewCharacter.mockResolvedValue({ found: true, name: "Valeros", level: 5 });
+      const actor = createMockActor({ name: "Importing..." });
+      globalThis.Actor.create.mockResolvedValue(actor);
+
+      await onImportButtonClick(importCharacter);
+
+      expect(querySelector).toHaveBeenCalledWith(".demiplane-write-level");
+      const keys = actor.setFlag.mock.calls.map((call: unknown[]) => call[1]);
+      expect(keys).toEqual(["writeLevel", "characterId"]);
+      expect(actor.setFlag).toHaveBeenCalledWith(MODULE_ID, "writeLevel", "story");
     });
 
     it("removes the placeholder actor when the import aborted", async () => {

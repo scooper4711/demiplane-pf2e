@@ -3,12 +3,7 @@ import { DemiplaneClient, normalizeBearerToken } from "@scooper4711/demiplane-ap
 import { showTokenHelp } from "./token-dialog.js";
 import { registerSlugMappingSettings, getDemiplaneMappingAppClass } from "../mapping/index.js";
 
-import {
-  WRITE_LEVEL_SETTING,
-  WRITE_LEVEL_LABELS,
-  WRITE_LEVEL_DESCRIPTIONS,
-  DEFAULT_WRITE_LEVEL,
-} from "../sync/index.js";
+import { WRITE_LEVEL_SETTING, WRITE_LEVEL_LABELS, DEFAULT_WRITE_LEVEL } from "../sync/index.js";
 
 interface SettingsHtml extends HTMLElement {
   querySelector(selector: string): HTMLElement | null;
@@ -17,15 +12,13 @@ interface SettingsHtml extends HTMLElement {
 export function registerSettings(): void {
   registerSlugMappingSettings();
 
+  // Retired: the write level is now per character (an actor flag set in the
+  // Demiplane window). Still registered, hidden, so the GM's first load after
+  // the upgrade can move the old world value onto each linked character.
   game.settings.register(MODULE_ID, WRITE_LEVEL_SETTING, {
-    name: "Write to Demiplane",
-    // Static fallback — replaced live on renderSettingsConfig so the hint always
-    // describes the *currently selected* value, not the last-saved one. Keep it
-    // short; the old wall of text is now per-level. The registered hint is still
-    // used as the first paint before the live hook runs.
-    hint: WRITE_LEVEL_DESCRIPTIONS[DEFAULT_WRITE_LEVEL]!,
+    name: "Write to Demiplane (retired)",
     scope: "world",
-    config: true,
+    config: false,
     type: String,
     choices: WRITE_LEVEL_LABELS,
     default: DEFAULT_WRITE_LEVEL,
@@ -70,7 +63,6 @@ export function registerSettings(): void {
   Hooks.on("renderSettingsConfig", ((_app: unknown, html: SettingsHtml) => {
     addTokenValidationButton(html);
     enhanceTokenHint(html);
-    enhanceWriteLevelHint(html);
   }) as (...args: unknown[]) => void);
 }
 
@@ -127,53 +119,6 @@ function enhanceTokenHint(html: SettingsHtml): void {
   if (typeof doc.createTextNode === "function") hint.appendChild(doc.createTextNode(" "));
   hint.appendChild(link);
   hint.dataset.tokenHelpEnhanced = "true";
-}
-
-function enhanceWriteLevelHint(html: SettingsHtml): void {
-  const select = html.querySelector(`select[name="${MODULE_ID}.${WRITE_LEVEL_SETTING}"]`) as HTMLSelectElement | null;
-  if (!select) return;
-  const formGroup = select.closest(".form-group") as HTMLElement | null;
-  if (!formGroup) return;
-  // Foundry renders the hint as p.hint / p.notes / .hint — be permissive.
-  const hint = formGroup.querySelector(".hint, .notes, p.hint") as HTMLElement | null;
-  if (!hint) return;
-
-  const update = () => {
-    const val = (select.value ?? DEFAULT_WRITE_LEVEL) as keyof typeof WRITE_LEVEL_DESCRIPTIONS;
-    const desc = WRITE_LEVEL_DESCRIPTIONS[val] ?? WRITE_LEVEL_DESCRIPTIONS[DEFAULT_WRITE_LEVEL]!;
-    // Render with line breaks so multi-line hints (Session) break where
-    // intended. Keep it as DOM nodes rather than raw innerHTML so the
-    // description stays plain text. Fall back to plain text in test stubs
-    // where document/hint DOM APIs are not fully mocked.
-    // eslint-disable-next-line no-restricted-syntax -- document is an untyped DOM global outside PF2e seams
-    const docCreateTextNode = (document as unknown as { createTextNode?: (t: string) => Text }).createTextNode;
-    const canBuild =
-      typeof document !== "undefined" &&
-      typeof document.createElement === "function" &&
-      typeof docCreateTextNode === "function" &&
-      typeof hint.appendChild === "function";
-    if (canBuild) {
-      hint.textContent = "";
-      for (const [i, line] of desc.split("\n").entries()) {
-        if (i > 0) hint.appendChild(document.createElement("br"));
-        hint.appendChild(document.createTextNode(line));
-      }
-    } else {
-      hint.textContent = desc;
-    }
-    // Small affordance for tests / styling: exposes which level is displayed.
-    hint.dataset.writeLevel = val;
-  };
-
-  // Avoid double-binding if Foundry re-renders the same DOM node.
-  if ((select as HTMLSelectElement & { dataset: DOMStringMap }).dataset.writeLevelHintEnhanced === "true") {
-    update();
-    return;
-  }
-  (select as HTMLSelectElement & { dataset: DOMStringMap }).dataset.writeLevelHintEnhanced = "true";
-  select.addEventListener("change", update);
-  select.addEventListener("input", update);
-  update();
 }
 
 async function validateDemiplaneToken(token: string): Promise<void> {

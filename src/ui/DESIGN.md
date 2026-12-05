@@ -28,11 +28,14 @@ surface, all taking their flow collaborators as parameters:
 | `directory-import.ts`      | Sidebar import flow (prompt, dedupe, create+link+import)                   | `canImportCharacters`, `onImportButtonClick`                                                            |
 | `directory-icon.ts`        | Actors-sidebar badge + click-through                                       | `registerDirectoryIcon`                                                                                 |
 | `actor-context-menu.ts`    | "Update from" / "Connect to" / "Disconnect from Demiplane" context entries | `buildUpdateFromDemiplaneOption`, `buildConnectToDemiplaneOption`, `buildDisconnectFromDemiplaneOption` |
-| `connect-flow.ts`          | Connect an unlinked PC: link, token, preview, confirm                      | — (consumed inside this package only)                                                                   |
+| `connect-flow.ts`          | Connect an unlinked PC: link + write level, token, preview, confirm        | — (consumed inside this package only)                                                                   |
 | `token-dialog.ts`          | Token prompt, `ensureWorkingToken`, help dialog                            | — (consumed inside this package only)                                                                   |
 | `token-help.ts`            | The one set of in-Foundry token instructions                               | — (consumed inside this package only)                                                                   |
 | `character-preview.ts`     | Read a character's name/level before writing anything                      | — (consumed inside this package only)                                                                   |
 | `html.ts`                  | `escapeHtml` for dialog markup                                             | — (consumed inside this package only)                                                                   |
+| `write-level-field.ts`     | Write-level dropdown + live hint for the link prompts and Demiplane window | — (consumed inside this package only)                                                                   |
+| `write-level-window.ts`    | Saves the Demiplane window's level picks in order; keeps Push in step      | — (consumed inside this package only)                                                                   |
+| `pre-release-warning.ts`   | Pre-release warning at start-up and when a character starts writing        | `isPreReleaseVersion`, `warnAtStartup`                                                                  |
 | `titlebar-dot.ts`          | Error indicator class on sheet titlebars                                   | `registerTitlebarDot`                                                                                   |
 
 ## How it works

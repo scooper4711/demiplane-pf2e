@@ -1,10 +1,12 @@
 import { MODULE_ID, DEMIPLANE_SHEET_BASE, IMPORT_PLACEHOLDER_NAME } from "../core/index.js";
 
-import { findActorLinkedTo } from "../sync/index.js";
+import { findActorLinkedTo, DEFAULT_WRITE_LEVEL, setWriteLevel } from "../sync/index.js";
 import type { ImportCharacterFn } from "../flows/index.js";
 import { parseCharacterLinkInput } from "./character-link-input.js";
 import { previewCharacter } from "./character-preview.js";
 import { ensureWorkingToken } from "./token-dialog.js";
+import { warnOnLevelChange } from "./pre-release-warning.js";
+import { attachWriteLevelHint, buildWriteLevelField, toWriteLevel } from "./write-level-field.js";
 
 /**
  * The "Import Demiplane Character" sidebar button flow, extracted from the
@@ -12,10 +14,14 @@ import { ensureWorkingToken } from "./token-dialog.js";
  * token, cancelled dialog, import errors) is unit-testable without Foundry.
  */
 
-/** Dialog body for the import prompt. The submitted `characterRef` comes back parsed. */
+/**
+ * Dialog body for the import prompt. The submitted `characterRef` and
+ * `writeLevel` come back parsed.
+ */
 export function buildImportPromptContent(): string {
   return `<div class="form-group"><label>Demiplane Character UUID or URL</label>
-<input type="text" name="characterRef" placeholder="UUID or ${DEMIPLANE_SHEET_BASE}/..." autofocus /></div>`;
+<input type="text" name="characterRef" placeholder="UUID or ${DEMIPLANE_SHEET_BASE}/..." autofocus /></div>
+${buildWriteLevelField()}`;
 }
 
 /** Whether the current user may import (GMs, including assistants, or actor creators). */
@@ -32,10 +38,11 @@ export function canImportCharacters(user: User | null | undefined): boolean {
 export async function onImportButtonClick(importCharacter: ImportCharacterFn): Promise<void> {
   // DialogV2 wraps `content` in its own <form>, so only the fields are supplied
   // here and the submitted values come back already parsed.
-  const result = await foundry.applications.api.DialogV2.input<{ characterRef: string }>({
+  const result = await foundry.applications.api.DialogV2.input<{ characterRef: string; writeLevel: string }>({
     window: { title: "Import Demiplane Character" },
     content: buildImportPromptContent(),
     ok: { label: "Import" },
+    render: (_event, dialog) => attachWriteLevelHint(dialog.element),
   });
 
   if (!result) return;
@@ -70,7 +77,11 @@ export async function onImportButtonClick(importCharacter: ImportCharacterFn): P
   const actor = await Actor.create({ name: IMPORT_PLACEHOLDER_NAME, type: "character" });
   if (!actor) return;
 
+  // The level is stored before the link, so the import already follows it.
+  const writeLevel = toWriteLevel(result.writeLevel);
+  await setWriteLevel(actor, writeLevel);
   await actor.setFlag(MODULE_ID, "characterId", characterId);
+  warnOnLevelChange(DEFAULT_WRITE_LEVEL, writeLevel);
   // The start ("importing, don't modify…") and completion/error toasts are shown
   // by importLinkedCharacter, so every import path reports consistently.
   const summary = await importCharacter(actor, characterId, token);

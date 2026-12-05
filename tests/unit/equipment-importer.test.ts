@@ -415,9 +415,8 @@ describe("applyEquipment", () => {
 
   // In session mode, a quantity of 0 marks a soft-deleted item, so it is skipped.
   it("skips a quantity-0 item in session mode", async () => {
-    await game.settings.set("demiplane-pf2e", "syncWriteLevel", "session");
-
     const actor = createMockActor();
+    actor.flags["demiplane-pf2e"] = { writeLevel: "session" };
     const engines: DemiplaneEngineEntry[] = [
       {
         id: "1",

@@ -25,14 +25,20 @@ import { MODULE_ID } from "../core/index.js";
  */
 export type WriteLevel = "read-only" | "story" | "session" | "full";
 
-/** The world-scoped setting key holding the active {@link WriteLevel}. */
+/**
+ * The retired world setting that once held one level for every character. Still
+ * registered (hidden) so {@link migrateWorldWriteLevel} can read it once.
+ */
 export const WRITE_LEVEL_SETTING = "syncWriteLevel";
 
-/** The default for a fresh install: write nothing until the GM opts in. */
+/** The actor flag holding that character's {@link WriteLevel}. */
+export const WRITE_LEVEL_FLAG = "writeLevel";
+
+/** The level of a character that has none: write nothing until someone opts in. */
 export const DEFAULT_WRITE_LEVEL: WriteLevel = "read-only";
 
 /**
- * Human-readable labels for the settings dropdown, keyed by tier. Exported so
+ * Human-readable labels for the write-level dropdown, keyed by tier. Exported so
  * the settings registration and any UI share one source of truth.
  */
 export const WRITE_LEVEL_LABELS: Record<WriteLevel, string> = {
@@ -44,9 +50,8 @@ export const WRITE_LEVEL_LABELS: Record<WriteLevel, string> = {
 
 /**
  * What the hint under the “Write to Demiplane” dropdown says for each level.
- * Shown live in the settings UI so the GM sees exactly what the *currently
- * selected* value does without saving. Keep the copy short — the old block
- * that listed every tier at once is what the dynamic hint replaces.
+ * Shown live so the user sees what the *currently selected* value does before
+ * committing to it. Keep the copy short.
  */
 export const WRITE_LEVEL_DESCRIPTIONS: Record<WriteLevel, string> = {
   "read-only":
@@ -66,19 +71,30 @@ const WRITE_LEVEL_RANK: Record<WriteLevel, number> = {
   full: 3,
 };
 
-/** Reads the active write level from settings, defaulting to the safest tier. */
-export function getWriteLevel(): WriteLevel {
-  const raw = game.settings.get(MODULE_ID, WRITE_LEVEL_SETTING);
+/** Reads a character's write level, defaulting to the safest tier. */
+export function getWriteLevel(actor: Actor): WriteLevel {
+  const raw = actor.getFlag(MODULE_ID, WRITE_LEVEL_FLAG);
   return isWriteLevel(raw) ? raw : DEFAULT_WRITE_LEVEL;
 }
 
-function isWriteLevel(value: unknown): value is WriteLevel {
-  return typeof value === "string" && value in WRITE_LEVEL_RANK;
+/** Stores a character's write level. */
+export async function setWriteLevel(actor: Actor, level: WriteLevel): Promise<void> {
+  await actor.setFlag(MODULE_ID, WRITE_LEVEL_FLAG, level);
 }
 
-/** Whether the active tier permits writing at least `required`. */
-function permits(required: WriteLevel): boolean {
-  return WRITE_LEVEL_RANK[getWriteLevel()] >= WRITE_LEVEL_RANK[required];
+/** Whether `value` names a write level (e.g. a submitted form field). */
+export function isWriteLevel(value: unknown): value is WriteLevel {
+  return typeof value === "string" && Object.hasOwn(WRITE_LEVEL_RANK, value);
+}
+
+/** Whether a level writes anything at all to Demiplane. */
+export function levelWrites(level: WriteLevel): boolean {
+  return WRITE_LEVEL_RANK[level] > WRITE_LEVEL_RANK["read-only"];
+}
+
+/** Whether the character's tier permits writing at least `required`. */
+function permits(actor: Actor, required: WriteLevel): boolean {
+  return WRITE_LEVEL_RANK[getWriteLevel(actor)] >= WRITE_LEVEL_RANK[required];
 }
 
 /**
@@ -124,88 +140,89 @@ export const CAPABILITY_MIN_LEVEL: Record<WriteCapability, WriteLevel> = {
   "inventory-delete": "full",
 };
 
-/** Whether the active level permits a given capability. */
-export function canWrite(capability: WriteCapability): boolean {
-  return permits(CAPABILITY_MIN_LEVEL[capability]);
+/** Whether the character's level permits a given capability. */
+export function canWrite(actor: Actor, capability: WriteCapability): boolean {
+  return permits(actor, CAPABILITY_MIN_LEVEL[capability]);
 }
 
 /** Whether biography/appearance/personality/campaign detail fields may be written. */
-export function canWriteBiography(): boolean {
-  return canWrite("biography");
+export function canWriteBiography(actor: Actor): boolean {
+  return canWrite(actor, "biography");
 }
 
 /** Whether the user-added language list may be written. */
-export function canWriteLanguages(): boolean {
-  return canWrite("languages");
+export function canWriteLanguages(actor: Actor): boolean {
+  return canWrite(actor, "languages");
 }
 
 /** Whether the organized play ID may be written. */
-export function canWriteOrganizedPlayId(): boolean {
-  return canWrite("organized-play");
+export function canWriteOrganizedPlayId(actor: Actor): boolean {
+  return canWrite(actor, "organized-play");
 }
 
 /** Whether campaign notes (the "Campaign" journal entry) may be written. */
-export function canWriteCampaignNotes(): boolean {
-  return canWrite("campaign-notes");
+export function canWriteCampaignNotes(actor: Actor): boolean {
+  return canWrite(actor, "campaign-notes");
 }
 
 /** Whether current and temporary hit points may be written. */
-export function canWriteHitPoints(): boolean {
-  return canWrite("hit-points");
+export function canWriteHitPoints(actor: Actor): boolean {
+  return canWrite(actor, "hit-points");
 }
 
 /** Whether hero points may be written. */
-export function canWriteHeroPoints(): boolean {
-  return canWrite("hero-points");
+export function canWriteHeroPoints(actor: Actor): boolean {
+  return canWrite(actor, "hero-points");
 }
 
 /** Whether focus points may be written. */
-export function canWriteFocusPoints(): boolean {
-  return canWrite("focus-points");
+export function canWriteFocusPoints(actor: Actor): boolean {
+  return canWrite(actor, "focus-points");
 }
 
 /** Whether currency may be written. */
-export function canWriteCurrency(): boolean {
-  return canWrite("currency");
+export function canWriteCurrency(actor: Actor): boolean {
+  return canWrite(actor, "currency");
 }
 
 /** Whether spell slot / cast state may be written. */
-export function canWriteSpellSlots(): boolean {
-  return canWrite("spell-slots");
+export function canWriteSpellSlots(actor: Actor): boolean {
+  return canWrite(actor, "spell-slots");
 }
 
 /** Whether item quantity may be written. */
-export function canWriteInventoryQuantity(): boolean {
-  return canWrite("inventory-quantity");
+export function canWriteInventoryQuantity(actor: Actor): boolean {
+  return canWrite(actor, "inventory-quantity");
 }
 
 /** Whether item equipped state may be written. */
-export function canWriteInventoryEquipped(): boolean {
-  return canWrite("inventory-equipped");
+export function canWriteInventoryEquipped(actor: Actor): boolean {
+  return canWrite(actor, "inventory-equipped");
 }
 
 /** Whether item container placement may be written. */
-export function canWriteInventoryContainer(): boolean {
-  return canWrite("inventory-container");
+export function canWriteInventoryContainer(actor: Actor): boolean {
+  return canWrite(actor, "inventory-container");
 }
 
 /** Whether a deleted item may be soft-deleted (quantity 0) on Demiplane. */
-export function canSoftDeleteInventory(): boolean {
-  return canWrite("inventory-soft-delete");
+export function canSoftDeleteInventory(actor: Actor): boolean {
+  return canWrite(actor, "inventory-soft-delete");
 }
 
 /** Whether a deleted item may actually be deleted on Demiplane. */
-export function canDeleteInventory(): boolean {
-  return canWrite("inventory-delete");
+export function canDeleteInventory(actor: Actor): boolean {
+  return canWrite(actor, "inventory-delete");
 }
 
 /**
- * Whether writing to Demiplane is enabled at all (any level above read-only).
+ * Whether writing to Demiplane is enabled at all for this character (any level
+ * above read-only).
  * The master switch for every push path; per-capability gates apply at queue
  * time. Compares ranks rather than naming a tier so middle tiers rename freely.
  */
-export function isWritingEnabled(): boolean {
-  return WRITE_LEVEL_RANK[getWriteLevel()] > WRITE_LEVEL_RANK["read-only"];
+export function isWritingEnabled(actor: Actor): boolean {
+  return levelWrites(getWriteLevel(actor));
 }
 
 /** Capabilities that make up adventuring-day session state. */
@@ -227,8 +244,8 @@ const SESSION_STATE_CAPABILITIES: WriteCapability[] = [
  * untouched. Checks capabilities, not levels, so moving a permission flows
  * through automatically.
  */
-export function canWriteSessionState(): boolean {
-  return SESSION_STATE_CAPABILITIES.some((capability) => canWrite(capability));
+export function canWriteSessionState(actor: Actor): boolean {
+  return SESSION_STATE_CAPABILITIES.some((capability) => canWrite(actor, capability));
 }
 
 /**
@@ -239,6 +256,6 @@ export function canWriteSessionState(): boolean {
  * including at full sync, where deletions remove the engine outright so there
  * is nothing to skip.
  */
-export function shouldSkipZeroQuantityItems(): boolean {
-  return getWriteLevel() === "session";
+export function shouldSkipZeroQuantityItems(actor: Actor): boolean {
+  return getWriteLevel(actor) === "session";
 }

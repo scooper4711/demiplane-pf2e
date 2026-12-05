@@ -13,5 +13,6 @@ export { registerDemiplaneInfoButton } from "./demiplane-info-button.js";
 export { registerDirectoryIcon } from "./directory-icon.js";
 export { canImportCharacters, onImportButtonClick } from "./directory-import.js";
 export { registerModuleApi } from "./module-api.js";
+export { isPreReleaseVersion, warnAtStartup } from "./pre-release-warning.js";
 export { registerSettings } from "./settings.js";
 export { registerTitlebarDot } from "./titlebar-dot.js";

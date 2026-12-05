@@ -86,3 +86,21 @@ disconnected actor keeps its items but loses its level.
 
 `module.ts` shows the pre-release warning when any linked actor the current
 user owns (GM: any linked actor) has `isWritingEnabled(actor)`.
+
+## Copies keep their level
+
+A character imported as JSON, duplicated or restored from a backup keeps its
+`writeLevel` flag, by design: a level someone chose and saved to disk should
+come back when it is read in again. `reconcileDuplicateLink` strips only
+`characterId` from a duplicate, so an unlinked copy keeps a level that does
+nothing until it is linked, and Connect then overwrites it. An arriving
+character with a level that writes does not raise the pre-release warning; the
+warning covers changes made in this module's dialogs. `actor-link.test.ts`
+pins this.
+
+## Saving from the window
+
+The window's dropdown saves through a queue, one save after another, so quick
+changes can't race. Push and the pre-release warning follow a level only after
+its save lands; a failed save puts the dropdown and hint back to the saved
+level and shows an error. `ui/write-level-window.ts` holds this wiring.

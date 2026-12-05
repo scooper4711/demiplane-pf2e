@@ -166,7 +166,7 @@ export class ExportManager {
   async exportCampaignNotes(actor: Actor, notes: string): Promise<void> {
     // Master write switch — see flush(). Campaign Notes is a separate journal
     // write, so it needs the same guard.
-    if (!isWritingEnabled()) {
+    if (!isWritingEnabled(actor)) {
       debugLog(`[push] auto-sync is off — Campaign notes not pushed to Demiplane.`);
       return;
     }
@@ -277,7 +277,7 @@ export class ExportManager {
     // Auto-sync is the master write switch: when it is off, no path — neither the
     // debounced hooks nor the manual "Update to Demiplane" button — may write to
     // Demiplane. Guarding here (and in exportCampaignNotes) covers every writer.
-    if (!isWritingEnabled()) {
+    if (!isWritingEnabled(actor)) {
       debugLog(`[push] auto-sync is off — nothing pushed to Demiplane.`);
       return { success: true };
     }

@@ -95,6 +95,53 @@ describe("connect-flow", () => {
     expect(importCharacter).toHaveBeenCalledWith(actor, UUID, TOKEN, { wipe: "all" });
   });
 
+  it("offers the write level beside the address, Read-only preselected", async () => {
+    const actor = playerCharacter();
+
+    await connectActorToDemiplane(actor as never, vi.fn().mockResolvedValue(summary()));
+
+    const content = input.mock.calls[0]![0].content as string;
+    expect(content).toContain('name="characterLink"');
+    expect(content).toContain('name="writeLevel"');
+    expect(content).toContain('<option value="read-only" selected>');
+    expect(actor.flags[MODULE_ID]?.writeLevel).toBe("read-only");
+  });
+
+  it("stores the chosen level before the import runs", async () => {
+    input.mockResolvedValue({ characterLink: LINK, writeLevel: "session" });
+    const actor = playerCharacter();
+    const importCharacter = vi.fn(async () => {
+      expect(actor.flags[MODULE_ID]?.writeLevel).toBe("session");
+      return summary();
+    });
+
+    await connectActorToDemiplane(actor as never, importCharacter);
+
+    expect(importCharacter).toHaveBeenCalled();
+  });
+
+  it("wires the level hint when the prompt renders", async () => {
+    const querySelector = vi.fn(() => null);
+    input.mockImplementationOnce(async (opts: { render: (e: unknown, d: unknown) => void }) => {
+      opts.render({}, { element: { querySelector } });
+      return null;
+    });
+
+    await connectActorToDemiplane(playerCharacter() as never, vi.fn());
+
+    expect(querySelector).toHaveBeenCalledWith(".demiplane-write-level");
+  });
+
+  it("keeps the chosen level when it asks again for the address", async () => {
+    input
+      .mockResolvedValueOnce({ characterLink: "nope", writeLevel: "full" })
+      .mockResolvedValueOnce({ characterLink: LINK, writeLevel: "full" });
+
+    await connectActorToDemiplane(playerCharacter() as never, vi.fn().mockResolvedValue(summary()));
+
+    expect(input.mock.calls[1]![0].content).toContain('<option value="full" selected>');
+  });
+
   it("asks again with the reason when the pasted link is wrong", async () => {
     input.mockResolvedValueOnce({ characterLink: "nope" }).mockResolvedValueOnce({ characterLink: LINK });
 
@@ -162,6 +209,7 @@ describe("connect-flow", () => {
     await connectActorToDemiplane(actor as never, vi.fn().mockResolvedValue(summary({ aborted: true })));
 
     expect(actor.unsetFlag).toHaveBeenCalledWith(MODULE_ID, "characterId");
+    expect(actor.unsetFlag).toHaveBeenCalledWith(MODULE_ID, "writeLevel");
     expect(actor.flags[MODULE_ID]?.importIssues).toEqual([]);
   });
 

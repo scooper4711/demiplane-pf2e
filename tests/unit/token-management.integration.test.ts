@@ -29,11 +29,12 @@ const NAME_ENGINE = { id: "1", name: "character_name", type: "CustomDemiplaneEng
 /**
  * An actor linked to CHARACTER_ID. setFlag on the mock is a no-op, so the
  * characterId flag (which the push flow reads) is written to `flags` directly,
- * plus the lastUpdated baseline so a push doesn't trip the conflict check.
+ * plus the lastUpdated baseline so a push doesn't trip the conflict check, and
+ * a write level that pushes.
  */
 function linkedActor() {
   const actor = createMockActor();
-  actor.flags[MODULE_ID] = { characterId: CHARACTER_ID, lastUpdated: UPDATED };
+  actor.flags[MODULE_ID] = { characterId: CHARACTER_ID, lastUpdated: UPDATED, writeLevel: "session" };
   return actor;
 }
 
@@ -110,12 +111,11 @@ beforeEach(() => {
     "pf2e.spells-srd": createMockPack([]),
     "pf2e.equipment-srd": createMockPack([]),
   });
-  // Override the settings store so demiplaneToken and syncWriteLevel are driven
-  // per scenario; everything else falls through to the installed mock.
+  // Override the settings store so demiplaneToken is driven per scenario;
+  // everything else falls through to the installed mock.
   const realGet = globalThis.game.settings.get as (m: string, k: string) => unknown;
   globalThis.game.settings.get = vi.fn((moduleId: string, key: string) => {
     if (key === "demiplaneToken") return tokenSetting;
-    if (key === "syncWriteLevel") return "session";
     return realGet(moduleId, key);
   });
   // The ChoiceSet patch target the import pipeline expects.

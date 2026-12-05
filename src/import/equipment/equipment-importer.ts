@@ -65,6 +65,8 @@ interface EquipmentBuildContext {
   state: EquipmentState;
   /** Item engine stream id → the fixed spell it carries (scrolls/wands). */
   specialSpells: Map<string, SpecialItemSpell>;
+  /** Whether quantity-0 items are soft deletes to skip (the actor's level is Session mode). */
+  skipZeroQuantity: boolean;
 }
 
 function buildEquipmentState(engines: DemiplaneEngineEntry[]): EquipmentState {
@@ -317,6 +319,7 @@ export async function applyEquipment(
     sources,
     state: buildEquipmentState(engines),
     specialSpells: await fetchSpecialItemSpells(itemEngines),
+    skipZeroQuantity: shouldSkipZeroQuantityItems(actor),
   };
 
   const items: PendingItem[] = [];
@@ -546,7 +549,7 @@ async function finishEquipmentItem(
   // sheet; skip it so a soft-deleted item stays gone. At every other tier a 0
   // is a real quantity (e.g. a consumable the player tops up in town) and
   // imports as-is.
-  if (quantity === 0 && shouldSkipZeroQuantityItems()) {
+  if (quantity === 0 && ctx.skipZeroQuantity) {
     debugLog(`[equipment] "${demiplaneSlug}" skipped: quantity 0 in session mode`);
     return null;
   }
@@ -624,7 +627,7 @@ async function buildFixedSpellConsumable(
   const quantity = state.quantityMap.get(demiplaneId) ?? 1;
   // Quantity-0 items are skipped only in session mode (soft deletes); see
   // finishEquipmentItem for the rationale.
-  if (quantity === 0 && shouldSkipZeroQuantityItems()) {
+  if (quantity === 0 && ctx.skipZeroQuantity) {
     debugLog(`[equipment] "${demiplaneSlug}" skipped: quantity 0 in session mode`);
     return null;
   }
