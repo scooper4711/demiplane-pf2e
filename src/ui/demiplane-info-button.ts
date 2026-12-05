@@ -3,6 +3,7 @@ import { MODULE_ID, formatUnmapped, DEMIPLANE_SHEET_BASE, KOFI_URL } from "../co
 import type { ChoiceOverrides, UnresolvedChoice } from "../core/index.js";
 import type { ExportCharacterFn, ImportCharacterFn } from "../flows/index.js";
 import {
+  getWriteLevel,
   isWritingEnabled,
   isSyncActive,
   acknowledgeIssues,
@@ -18,6 +19,8 @@ import {
 
 import { escapeHtml } from "./html.js";
 import { ensureWorkingToken } from "./token-dialog.js";
+import { buildWriteLevelField } from "./write-level-field.js";
+import { attachWriteLevelSelect, pushButtonState } from "./write-level-window.js";
 import { localizeChoiceLabel } from "../import/choices/index.js";
 
 import { getDemiplaneMappingAppClass } from "../mapping/index.js";
@@ -87,6 +90,7 @@ export async function showDemiplaneInfoDialog(
     sheetUrl,
     lastImportDisplay,
     lastExportDisplay,
+    writeLevelSection: buildWriteLevelField(getWriteLevel(actor)),
     syncIssuesSection,
     unresolvedChoicesSection,
     choicePicksSection,
@@ -101,6 +105,7 @@ export async function showDemiplaneInfoDialog(
     buttons: buildDialogButtons(actor, characterId, importCharacter, exportCharacter, indicatorActive),
     render: (event, dialog) => {
       attachMappingEditorButton(event, dialog);
+      attachWriteLevelSelect(actor, dialog);
       attachChoicesSelects(actor, dialog);
       attachChoiceDeletes(actor, dialog);
     },
@@ -163,19 +168,12 @@ function buildDialogButtons(
  * reads as inactive rather than broken.
  */
 function buildPushButton(actor: Actor, exportCharacter: ExportCharacterFn): DialogV2Button {
-  const writingOn = isWritingEnabled();
-  const syncing = isSyncActive(actor);
-  let tooltip = "";
-  if (!writingOn) {
-    tooltip = "Set a “Write to Demiplane” level in the module settings to push to Demiplane.";
-  } else if (syncing) {
-    tooltip = "An import or push is already in progress for this character.";
-  }
+  const { disabled, tooltip } = pushButtonState(isWritingEnabled(actor), isSyncActive(actor));
   return {
     action: "push",
     label: "Push to Demiplane",
     icon: "fa-solid fa-upload",
-    disabled: !writingOn || syncing,
+    disabled,
     tooltip,
     callback: () => exportCharacter(actor),
   };
@@ -185,6 +183,7 @@ interface DialogContentOptions {
   sheetUrl: string;
   lastImportDisplay: string;
   lastExportDisplay: string;
+  writeLevelSection: string;
   syncIssuesSection: string;
   unresolvedChoicesSection: string;
   choicePicksSection: string;
@@ -216,6 +215,8 @@ function buildDialogContent(opts: DialogContentOptions): string {
         <p><strong>Last push to Demiplane:</strong> ${opts.lastExportDisplay}</p>
         <p><a href="${opts.sheetUrl}" target="_blank" rel="noopener">Open sheet on Demiplane ↗</a></p>
       </section>
+      <hr>
+      <section class="demiplane-write-level-section">${opts.writeLevelSection}</section>
       ${buildScrollableIssues(opts.syncIssuesSection, opts.unmappedItemsSection)}
       ${opts.unresolvedChoicesSection}
       ${opts.choicePicksSection}

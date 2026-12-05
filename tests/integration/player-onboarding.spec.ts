@@ -7,10 +7,12 @@ import { deleteAllActors, loginAsGamemaster, loginAsPlayer, stopCoverage, waitFo
  * - Read before delete: an update with a token Demiplane rejects, or for a
  *   character it can't return, leaves every item on the actor untouched.
  * - Connect to Demiplane: a player connects a PC they own, that already has
- *   a hand-added item, through the real context menu and dialogs, and ends
- *   up with the Demiplane character in its place.
- * - Disconnect from Demiplane: the PC keeps its items, and connecting it
- *   again warns that they will be replaced.
+ *   a hand-added item, through the real context menu and dialogs, picking its
+ *   write level in the same dialog as the address, and ends up with the
+ *   Demiplane character in its place at that level.
+ * - Disconnect from Demiplane: the PC keeps its items but forgets its write
+ *   level, and connecting it again starts at Read-only and warns that the
+ *   items will be replaced.
  */
 const VALEROS_UUID = process.env.VALEROS_L5_UUID ?? "a5884413-857f-444c-a5d6-24d819632c8a";
 const DEMIPLANE_TOKEN = process.env.DEMIPLANE_TOKEN ?? "";
@@ -71,6 +73,13 @@ test.describe("Player onboarding", () => {
 
     const linkPrompt = player.locator(".application.dialog", { has: player.locator('input[name="characterLink"]') });
     await linkPrompt.locator('input[name="characterLink"]').fill(`${SHEET}/${VALEROS_UUID}?tab=feats`);
+    // The write level is chosen in the same dialog: Read-only until changed,
+    // with a hint that follows the selection.
+    const level = linkPrompt.locator('select[name="writeLevel"]');
+    await expect(level).toHaveValue("read-only");
+    await expect(linkPrompt.locator(".demiplane-write-level-hint")).toContainText("Nothing is written");
+    await level.selectOption("story");
+    await expect(linkPrompt.locator(".demiplane-write-level-hint")).toContainText("Biography and appearance");
     await linkPrompt.locator("button[data-action='ok']").click();
 
     const confirm = player.locator(".application.dialog", { hasText: "will be deleted" });
@@ -78,6 +87,8 @@ test.describe("Player onboarding", () => {
     await expect(confirm).toContainText("Valeros");
     await expect(confirm).toContainText("Hand-made Rope");
     await confirm.locator("button[data-action='yes']").click();
+    // Linking at a level that writes, on a dev build, raises the warning.
+    await acceptPreReleaseWarning(player);
 
     // The start toast says "until the import completes"; wait for the finish one.
     await expect(player.locator("#notifications li", { hasText: /^Import of .* complete/ })).toBeVisible({
@@ -89,6 +100,7 @@ test.describe("Player onboarding", () => {
         const actor = game.actors.get(id);
         return {
           link: actor.getFlag(moduleId, "characterId") as string,
+          writeLevel: actor.getFlag(moduleId, "writeLevel") as string,
           names: [...actor.items].map((i: { name: string }) => i.name),
           name: actor.name as string,
         };
@@ -96,6 +108,7 @@ test.describe("Player onboarding", () => {
       { id: actorId, moduleId: MODULE_ID }
     );
     expect(result.link).toBe(VALEROS_UUID);
+    expect(result.writeLevel).toBe("story");
     expect(result.names).not.toContain("Hand-made Rope");
     expect(result.name).toMatch(/Valeros/);
 
@@ -107,13 +120,19 @@ test.describe("Player onboarding", () => {
     const disconnect = player.locator(".application.dialog", { hasText: "Disconnect" });
     await expect(disconnect).toContainText("replaces everything");
     await disconnect.locator("button[data-action='yes']").click();
-    await expect(player.locator("#notifications li", { hasText: "no longer connected" })).toBeVisible();
+    // Disconnect clears each link flag in its own round trip (the write level is
+    // one more), so on a slow run it can outlast the 5 s default.
+    await expect(player.locator("#notifications li", { hasText: "no longer connected" })).toBeVisible({
+      timeout: 30_000,
+    });
     expect(await linkOf(player, actorId)).toBeUndefined();
+    expect(await writeLevelOf(player, actorId)).toBeUndefined();
     expect(await itemIds(player, actorId)).toEqual(itemsBefore);
 
     await entry.click({ button: "right" });
     await player.locator("#context-menu li", { hasText: "Connect to Demiplane" }).click();
     const relink = player.locator(".application.dialog", { has: player.locator('input[name="characterLink"]') });
+    await expect(relink.locator('select[name="writeLevel"]')).toHaveValue("read-only");
     await relink.locator('input[name="characterLink"]').fill(VALEROS_UUID);
     await relink.locator("button[data-action='ok']").click();
     const warning = player.locator(".application.dialog", { hasText: "will be deleted" });
@@ -130,6 +149,24 @@ test.describe("Player onboarding", () => {
     await gm.close();
   });
 });
+
+/** Dismisses the pre-release warning a dev build shows when a character starts writing. */
+async function acceptPreReleaseWarning(page: Page): Promise<void> {
+  const warning = page.locator(".application.dialog", { hasText: "Pre-Release Warning" });
+  await expect(warning).toBeVisible({ timeout: 30_000 });
+  await warning.locator("button[data-action='ok']").click();
+  await expect(warning).toHaveCount(0);
+}
+
+/** The actor's `writeLevel` flag, or undefined when it has none. */
+async function writeLevelOf(page: Page, actorId: string): Promise<string | undefined> {
+  return page.evaluate(
+    ({ id, moduleId }) =>
+      // @ts-expect-error Foundry global
+      game.actors.get(id).getFlag(moduleId, "writeLevel") as string | undefined,
+    { id: actorId, moduleId: MODULE_ID }
+  );
+}
 
 async function importValeros(page: Page): Promise<string> {
   return page.evaluate(

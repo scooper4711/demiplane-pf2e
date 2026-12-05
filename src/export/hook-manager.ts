@@ -79,7 +79,7 @@ const STORY_FIELD_MAPPINGS: Record<string, string> = {
  * temporary hit points, hero points, focus points). Each entry names its own
  * write capability so permissions move independently.
  */
-const POINT_FIELD_WRITERS: Array<{ path: string; store: string; can: () => boolean; label: string }> = [
+const POINT_FIELD_WRITERS: Array<{ path: string; store: string; can: (actor: Actor) => boolean; label: string }> = [
   {
     path: "system.attributes.hp.value",
     store: "character_hit-points_current",
@@ -138,7 +138,7 @@ export function queueCombatResourceChanges(exportManager: ExportManager, actor: 
   // them (the master switch in exportLinkedCharacter only blocks read-only, so
   // each re-queue entry point enforces its own capability).
   const hitPoints = characterSystem(actor).attributes?.hp;
-  if (canWriteHitPoints()) {
+  if (canWriteHitPoints(actor)) {
     if (typeof hitPoints?.value === "number") {
       exportManager.queueChange(actor, "character_hit-points_current", hitPoints.value);
     }
@@ -147,11 +147,11 @@ export function queueCombatResourceChanges(exportManager: ExportManager, actor: 
     }
   }
   const heroPoints = characterSystem(actor).resources?.heroPoints?.value;
-  if (canWriteHeroPoints() && typeof heroPoints === "number") {
+  if (canWriteHeroPoints(actor) && typeof heroPoints === "number") {
     exportManager.queueChange(actor, "character_hero-points", heroPoints);
   }
   const focus = characterSystem(actor).resources?.focus?.value;
-  if (canWriteFocusPoints() && typeof focus === "number") {
+  if (canWriteFocusPoints(actor) && typeof focus === "number") {
     exportManager.queueChange(actor, "character_focus_current", focus);
   }
 }
@@ -166,11 +166,11 @@ export function queueAllItemChanges(exportManager: ExportManager, actor: Actor):
   // Without gating, a manual push at story mode would leak session writes past
   // the bound.
   if (
-    !canWriteInventoryQuantity() &&
-    !canWriteCurrency() &&
-    !canWriteInventoryEquipped() &&
-    !canWriteInventoryContainer() &&
-    !canWriteSpellSlots()
+    !canWriteInventoryQuantity(actor) &&
+    !canWriteCurrency(actor) &&
+    !canWriteInventoryEquipped(actor) &&
+    !canWriteInventoryContainer(actor) &&
+    !canWriteSpellSlots(actor)
   ) {
     return;
   }
@@ -181,7 +181,7 @@ export function queueAllItemChanges(exportManager: ExportManager, actor: Actor):
   const items = Array.from(actor.items) as unknown as Item[];
   for (const item of items) {
     queueSingleItemChanges(exportManager, actor, item);
-    if (canWriteSpellSlots()) queueSpellSlotResync(exportManager, actor, item);
+    if (canWriteSpellSlots(actor)) queueSpellSlotResync(exportManager, actor, item);
   }
 }
 
@@ -195,18 +195,18 @@ function queueSingleItemChanges(exportManager: ExportManager, actor: Actor, item
 
   if (typeof system?.quantity === "number") {
     if (slug in TREASURE_ITEM_MAP) {
-      if (!canWriteCurrency()) return;
+      if (!canWriteCurrency(actor)) return;
       exportManager.queueChange(actor, TREASURE_ITEM_MAP[slug]!, system.quantity);
     } else {
-      if (!canWriteInventoryQuantity()) return;
+      if (!canWriteInventoryQuantity(actor)) return;
       exportManager.queueItemChange(actor, slug, demiplaneSlug, "quantity", system.quantity);
     }
   }
 
-  if (canWriteInventoryEquipped()) {
+  if (canWriteInventoryEquipped(actor)) {
     queueEquippedIfChanged(exportManager, actor, item, slug, demiplaneSlug, system);
   }
-  if (canWriteInventoryContainer()) {
+  if (canWriteInventoryContainer(actor)) {
     queueContainerState(exportManager, actor, item, slug, demiplaneSlug, system);
   }
 }
@@ -309,7 +309,7 @@ function queueEquipped(
 export function queueAllDetailChanges(exportManager: ExportManager, actor: Actor): void {
   // Each detail aspect checks its own capability so permissions move
   // independently; a manual push below every detail capability writes nothing.
-  if (!canWriteBiography() && !canWriteOrganizedPlayId() && !canWriteLanguages()) return;
+  if (!canWriteBiography(actor) && !canWriteOrganizedPlayId(actor) && !canWriteLanguages(actor)) return;
   queueMappedDetailFields(exportManager, actor);
   queueOrganizedPlayId(exportManager, actor);
   queueAdditionalLanguages(exportManager, actor);
@@ -317,7 +317,7 @@ export function queueAllDetailChanges(exportManager: ExportManager, actor: Actor
 
 /** Queues each STORY_FIELD_MAPPINGS field from the actor's current value. */
 function queueMappedDetailFields(exportManager: ExportManager, actor: Actor): void {
-  if (!canWriteBiography()) return;
+  if (!canWriteBiography(actor)) return;
   for (const [actorPath, storeName] of Object.entries(STORY_FIELD_MAPPINGS)) {
     const value = readActorPath(actor, actorPath);
     if (value === undefined || value === null) continue;
@@ -332,7 +332,7 @@ function queueMappedDetailFields(exportManager: ExportManager, actor: Actor): vo
 
 /** Queues the combined organized play ID when both PFS numbers are present. */
 function queueOrganizedPlayId(exportManager: ExportManager, actor: Actor): void {
-  if (!canWriteOrganizedPlayId()) return;
+  if (!canWriteOrganizedPlayId(actor)) return;
   const pfs = characterSystem(actor).pfs;
   if (typeof pfs?.playerNumber === "number" && typeof pfs?.characterNumber === "number") {
     exportManager.queueChange(actor, "character_organizedplayid", `${pfs.playerNumber}-${pfs.characterNumber}`);
@@ -348,7 +348,7 @@ function queueOrganizedPlayId(exportManager: ExportManager, actor: Actor): void 
  * the derived `build.languages.granted` — is subtracted before pushing.
  */
 export function queueAdditionalLanguages(exportManager: ExportManager, actor: Actor): void {
-  if (!canWriteLanguages()) return;
+  if (!canWriteLanguages(actor)) return;
   const all = characterSystem(actor).details.languages?.value ?? [];
   const granted = new Set(characterSystem(actor).build.languages.granted.map((entry) => entry.slug));
   const additional = all
@@ -403,14 +403,14 @@ export class HookManager {
     // Checked before the capability guards so an import doesn't log a misleading
     // "nothing pushed" note for its own writes.
     if (isSyncActive(actor)) return;
-    if (!isWritingEnabled()) {
+    if (!isWritingEnabled(actor)) {
       debugLog(
         `"${actor.name ?? "character"}" changed, but writing to Demiplane is off — nothing pushed to Demiplane.`
       );
       return;
     }
 
-    if (canWriteBiography()) {
+    if (canWriteBiography(actor)) {
       for (const [actorPath, storeName] of Object.entries(STORY_FIELD_MAPPINGS)) {
         const value = this.getChangeValue(changes, actorPath);
         if (value === undefined || value === null) continue;
@@ -458,7 +458,7 @@ export class HookManager {
       if (value === undefined || value === null || (typeof value !== "number" && typeof value !== "string")) {
         continue;
       }
-      if (!can()) {
+      if (!can(actor)) {
         denied.add(label);
         continue;
       }
@@ -485,7 +485,7 @@ export class HookManager {
    */
   private queueLanguagesChange(actor: Actor, changes: Record<string, unknown>): void {
     if (this.getChangeValue(changes, LANGUAGES_PATH) === undefined) return;
-    if (!canWriteLanguages()) {
+    if (!canWriteLanguages(actor)) {
       this.denyWrite("languages", actor.name);
       return;
     }
@@ -496,7 +496,7 @@ export class HookManager {
     const pfs = this.getChangeValue(changes, "system.pfs.playerNumber");
     const charNum = this.getChangeValue(changes, "system.pfs.characterNumber");
     if (pfs === undefined && charNum === undefined) return;
-    if (!canWriteOrganizedPlayId()) {
+    if (!canWriteOrganizedPlayId(actor)) {
       this.denyWrite("organized play ID", actor.name);
       return;
     }
@@ -513,7 +513,7 @@ export class HookManager {
   private queueCampaignNotesChange(actor: Actor, changes: Record<string, unknown>): void {
     const notes = this.getChangeValue(changes, "system.details.biography.campaignNotes");
     if (typeof notes !== "string") return;
-    if (!canWriteCampaignNotes()) {
+    if (!canWriteCampaignNotes(actor)) {
       this.denyWrite("campaign notes", actor.name);
       return;
     }
@@ -553,14 +553,14 @@ export class HookManager {
     const quantity = this.getNestedValue(changes, "system.quantity");
     if (typeof quantity !== "number" || typeof slug !== "string") return;
     if (slug in TREASURE_ITEM_MAP) {
-      if (!canWriteCurrency()) {
+      if (!canWriteCurrency(actor)) {
         this.denyWrite("currency", actor.name);
         return;
       }
       this.exportManager.queueChange(actor, TREASURE_ITEM_MAP[slug]!, quantity);
       return;
     }
-    if (!canWriteInventoryQuantity()) {
+    if (!canWriteInventoryQuantity(actor)) {
       this.denyWrite("inventory quantity", actor.name);
       return;
     }
@@ -576,7 +576,7 @@ export class HookManager {
     changes: Record<string, unknown>
   ): void {
     if (!this.equippedChanged(changes) || typeof slug !== "string") return;
-    if (!canWriteInventoryEquipped()) {
+    if (!canWriteInventoryEquipped(actor)) {
       this.denyWrite("equipped state", actor.name);
       return;
     }
@@ -592,7 +592,7 @@ export class HookManager {
     changes: Record<string, unknown>
   ): void {
     if (!this.containerIdChanged(changes) || typeof slug !== "string") return;
-    if (!canWriteInventoryContainer()) {
+    if (!canWriteInventoryContainer(actor)) {
       this.denyWrite("container placement", actor.name);
       return;
     }
@@ -690,7 +690,7 @@ export class HookManager {
     if (isSyncActive(actor)) return;
     // Creates are never pushed to Demiplane (only logged for diagnostics); the
     // writing-enabled gate keeps the console note consistent with the other handlers.
-    if (!isWritingEnabled()) {
+    if (!isWritingEnabled(actor)) {
       this.denyWrite("item creation", actor.name);
       return;
     }
@@ -722,7 +722,7 @@ export class HookManager {
     if (isSyncActive(actor)) return;
     // Deletion needs a delete capability: soft delete (quantity 0) or hard
     // delete. Below those levels the deletion stays local.
-    if (!canSoftDeleteInventory() && !canDeleteInventory()) {
+    if (!canSoftDeleteInventory(actor) && !canDeleteInventory(actor)) {
       this.denyWrite("item deletion", actor.name);
       return;
     }
@@ -781,7 +781,7 @@ export class HookManager {
    * dialog.
    */
   private async confirmAndQueueDelete(actor: Actor, itemName: string, target: DeletableItem): Promise<void> {
-    if (!canDeleteInventory() && typeof target.slug === "string") {
+    if (!canDeleteInventory(actor) && typeof target.slug === "string") {
       debugLog(`Item soft-deleted (quantity 0) on Demiplane, no prompt: ${itemName} (${target.slot})`);
       this.exportManager.queueItemChange(actor, target.slug, target.demiplaneSlug, "quantity", 0, target.itemType);
       return;

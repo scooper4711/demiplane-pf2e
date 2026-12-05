@@ -146,34 +146,31 @@ export async function withApiRetry<T>(label: string, fn: () => Promise<T>): Prom
 }
 
 /**
- * Sets the module write level for mutation tests, returning the previous
- * value for restoration. Enabling any writing tier on a dev build pops the
- * pre-release warning — expected here, so it is accepted. Every mutation spec
- * must restore what it found: the seeded world default is deliberately the
- * safest tier (`read-only`).
+ * Sets a character's write level (its `writeLevel` actor flag) for mutation
+ * tests, returning the previous value for restoration. Writing the flag
+ * directly is what the Demiplane window's dropdown does, minus the UI and the
+ * pre-release warning; the dropdown itself is covered in player-onboarding.
+ * Every mutation spec must restore what it found.
  */
-export async function setWriteLevel(page: Page, level: string): Promise<{ level: string | undefined }> {
-  const previous = await page.evaluate(
-    (moduleId) =>
-      (globalThis as unknown as { game: { settings: { get(scope: string, key: string): unknown } } }).game.settings.get(
-        moduleId,
-        "syncWriteLevel"
-      ) as string | undefined,
-    MODULE_ID
-  );
-  await setSetting(page, MODULE_ID, "syncWriteLevel", level);
-  await waitForSetting(page, { scope: MODULE_ID, key: "syncWriteLevel", value: level }, { timeout: 2000 }).catch(
-    () => {}
-  );
-  await page
-    .evaluate(async () => {
+export async function setWriteLevel(
+  page: Page,
+  characterId: string,
+  level: string
+): Promise<{ level: string | undefined }> {
+  const previous = await demiplaneActor(page, characterId).evaluate(
+    async (actor, { moduleId, level }) => {
       // @ts-expect-error Foundry global
-      for (const app of Object.values(ui.windows ?? {})) {
-        const title = (app as { options?: { window?: { title?: string } } })?.options?.window?.title ?? "";
-        if (title.includes("Pre-Release")) await (app as { close: () => Promise<void> }).close();
-      }
-    })
-    .catch(() => {});
+      const before = actor.getFlag(moduleId, "writeLevel") as string | undefined;
+      // @ts-expect-error Foundry global
+      await actor.setFlag(moduleId, "writeLevel", level);
+      return before;
+    },
+    { characterId, moduleId: MODULE_ID, level }
+  );
+  await demiplaneActor(page, characterId).waitFor(
+    (actor, { moduleId, level }) => actor.getFlag(moduleId, "writeLevel") === level,
+    { moduleId: MODULE_ID, level }
+  );
   return { level: previous };
 }
 
@@ -198,11 +195,23 @@ export function demiplaneActor(page: Page, characterId: string): PageActor {
   return actorOn(page, { flag: { scope: MODULE_ID, key: "characterId", value: characterId } });
 }
 
-/**
- * Restores a write level previously saved by setWriteLevel. Best-effort by
- * design: cleanup must never throw.
- */ export async function restoreWriteLevel(page: Page, saved: { level: string | undefined }): Promise<void> {
-  await setSetting(page, MODULE_ID, "syncWriteLevel", saved.level ?? "read-only").catch(() => {});
+/** Puts a character's write level back as {@link setWriteLevel} found it. */
+export async function restoreWriteLevel(
+  page: Page,
+  characterId: string,
+  saved: { level: string | undefined }
+): Promise<void> {
+  await demiplaneActor(page, characterId)
+    .evaluate(
+      async (actor, { moduleId, level }) => {
+        // @ts-expect-error Foundry global
+        if (level === undefined) await actor.unsetFlag(moduleId, "writeLevel");
+        // @ts-expect-error Foundry global
+        else await actor.setFlag(moduleId, "writeLevel", level);
+      },
+      { characterId, moduleId: MODULE_ID, level: saved.level }
+    )
+    .catch(() => {});
 }
 
 /**

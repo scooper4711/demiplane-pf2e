@@ -45,9 +45,12 @@ function makeDeps(overrides = {}) {
   };
 }
 
+/** The write level the next `linkedActor()` gets; unset means Read-only. */
+let testWriteLevel: string | undefined;
+
 function linkedActor() {
   const actor = createMockActor({ name: "Valeros" });
-  actor.flags[MODULE_ID] = { characterId: CHARACTER_ID };
+  actor.flags[MODULE_ID] = { characterId: CHARACTER_ID, writeLevel: testWriteLevel };
   // queueAllDetailChanges subtracts granted languages from the full list.
   actor.system.build.languages = { granted: [] };
   return actor;
@@ -56,6 +59,7 @@ function linkedActor() {
 describe("sync-flows", () => {
   beforeEach(() => {
     installFoundryMocks();
+    testWriteLevel = undefined;
   });
 
   describe("importLinkedCharacter", () => {
@@ -277,7 +281,7 @@ describe("sync-flows", () => {
 
     it("pushes engines and exports string campaign notes on success", async () => {
       const { deps, exportManager } = makeDeps();
-      await globalThis.game.settings.set(MODULE_ID, "syncWriteLevel", "full");
+      testWriteLevel = "full";
       const notes = vi.spyOn(exportManager, "exportCampaignNotes").mockResolvedValue(undefined);
       vi.spyOn(exportManager, "flush").mockResolvedValue({ success: true });
       const actor = linkedActor();
@@ -291,7 +295,7 @@ describe("sync-flows", () => {
 
     it("skips the journal push when campaign notes are not a string", async () => {
       const { deps, exportManager } = makeDeps();
-      await globalThis.game.settings.set(MODULE_ID, "syncWriteLevel", "full");
+      testWriteLevel = "full";
       const notes = vi.spyOn(exportManager, "exportCampaignNotes").mockResolvedValue(undefined);
       vi.spyOn(exportManager, "flush").mockResolvedValue({ success: true });
 
@@ -311,7 +315,7 @@ describe("sync-flows", () => {
       };
       const exportManager = new ExportManager(client);
       const importCharacter = vi.fn().mockResolvedValue(summary());
-      await globalThis.game.settings.set(MODULE_ID, "syncWriteLevel", "full");
+      testWriteLevel = "full";
       // The push auth gate reconciles the client from this setting.
       await globalThis.game.settings.set(MODULE_ID, "demiplaneToken", "token-abc");
 
@@ -431,7 +435,7 @@ describe("sync-flows", () => {
 
     it("re-imports (not warn-only) when session mode or higher is being written", async () => {
       const { deps, importCharacter } = makeDeps();
-      await globalThis.game.settings.set(MODULE_ID, "syncWriteLevel", "session");
+      testWriteLevel = "session";
       await globalThis.game.settings.set(MODULE_ID, "demiplaneToken", TOKEN);
       const actor = linkedActor();
 
@@ -449,7 +453,7 @@ describe("sync-flows", () => {
 
     it("warns without re-importing at story mode", async () => {
       const { deps, importCharacter } = makeDeps();
-      await globalThis.game.settings.set(MODULE_ID, "syncWriteLevel", "story");
+      testWriteLevel = "story";
       const actor = linkedActor();
 
       await handlePushConflict(actor, deps);

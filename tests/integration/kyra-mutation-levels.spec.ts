@@ -149,7 +149,7 @@ test.describe("Kyra Write Levels", () => {
       const equipHands = equipHeldNow ? 0 : 1;
 
       // ---- Phase 1: read-only — exportNow refuses, remote untouched. ----
-      savedSettings = await setWriteLevel(page, "read-only");
+      savedSettings = await setWriteLevel(page, CHARACTER_UUID, "read-only");
       await mutate({ "system.attributes.hp.value": 3, "system.details.gender.value": "MUT-gender" }, [
         { id: gold.id, update: { "system.quantity": (gold.quantity as number) + 111 } },
       ]);
@@ -159,7 +159,7 @@ test.describe("Kyra Write Levels", () => {
       expect(await remoteSig()).toEqual(savedSig);
 
       // ---- Phase 2: story — biography lands, but points/currency/quantity/equipped do not. ----
-      await setWriteLevel(page, "story");
+      await setWriteLevel(page, CHARACTER_UUID, "story");
       await mutate({ "system.attributes.hp.value": 3, "system.details.gender.value": "MUT-gender" }, [
         { id: gold.id, update: { "system.quantity": (gold.quantity as number) + 111 } },
         { id: qtyItem.id, update: { "system.quantity": (qtyItem.quantity as number) + 3 } },
@@ -189,7 +189,7 @@ test.describe("Kyra Write Levels", () => {
       // ---- Phase 3: session — quantity, equipped, currency, and points land too. ----
       // Absolute values (not increments): prior phases left local state that
       // never reached Demiplane, so expectations must not depend on it.
-      await setWriteLevel(page, "session");
+      await setWriteLevel(page, CHARACTER_UUID, "session");
       const backpackWant = (qtyItem.quantity as number) + 10;
       const goldWant = (gold.quantity as number) + 111;
       await mutate({ "system.attributes.hp.value": 3 }, [
@@ -243,7 +243,7 @@ test.describe("Kyra Write Levels", () => {
       // (unique) name: the phase-3 re-import replaced every document ID.
       // We drop back to story to prove the gate: a session delete would
       // soft-delete (quantity 0) and stay gone, but a story delete stays local.
-      await setWriteLevel(page, "story");
+      await setWriteLevel(page, CHARACTER_UUID, "story");
       await demiplaneActor(page, CHARACTER_UUID).evaluate(
         async (actor, { deleteName }) => {
           const target = [...actor.items].find((i: { name: string }) => i.name === deleteName);
@@ -282,7 +282,7 @@ test.describe("Kyra Write Levels", () => {
       await stopCoverage(page, "kyra-levels");
     } finally {
       if (page && savedSettings) {
-        await restoreWriteLevel(page, savedSettings);
+        await restoreWriteLevel(page, CHARACTER_UUID, savedSettings);
       }
       const restore = await withApiRetry("restore engines", async () => {
         const res = await client.updateCharacter({

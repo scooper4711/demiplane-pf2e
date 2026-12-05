@@ -230,9 +230,9 @@ export async function exportLinkedCharacter(actor: Actor, deps: SyncFlowDeps): P
   // The write level is the master write switch. At "read-only" the push would be a
   // no-op, so tell the user plainly rather than doing the work and reporting a
   // misleading "pushed" success.
-  if (!isWritingEnabled()) {
+  if (!isWritingEnabled(actor)) {
     ui.notifications.warn(
-      `Writing to Demiplane is off, so nothing was pushed for "${actor.name}". Set a write level in the module settings to sync to Demiplane.`
+      `Writing to Demiplane is off, so nothing was pushed for "${actor.name}". Choose a write level in its Demiplane window to sync to Demiplane.`
     );
     return { success: false, error: "Writing to Demiplane is off" };
   }
@@ -353,7 +353,7 @@ export function notifyConflict(actor: Actor): void {
  * for the user to re-import when convenient.
  */
 export async function handlePushConflict(actor: Actor, deps: SyncFlowDeps): Promise<void> {
-  if (canWriteSessionState()) {
+  if (canWriteSessionState(actor)) {
     await reimportActorOnConflict(actor, deps);
     return;
   }

@@ -29,9 +29,6 @@ const LANGUAGE_LABELS: Record<string, string> = {
 vi.stubGlobal("game", {
   settings: {
     get: (_moduleId: string, key: string) => {
-      // `autoSyncEnabled` true = full write (hard-delete tier); false = no writing.
-      // Tests that need an intermediate tier set `writeLevel` directly.
-      if (key === "syncWriteLevel") return writeLevel ?? (autoSyncEnabled ? "full" : "read-only");
       if (key === "debugImport") return debugEnabled;
       return undefined;
     },
@@ -70,6 +67,15 @@ let autoSyncEnabled = true;
 let writeLevel: string | undefined;
 let debugEnabled = true;
 
+/**
+ * The level every mock actor reports: `autoSyncEnabled` true = full write
+ * (hard-delete tier); false = no writing. Tests that need an intermediate tier
+ * set `writeLevel` directly.
+ */
+function activeWriteLevel(): string {
+  return writeLevel ?? (autoSyncEnabled ? "full" : "read-only");
+}
+
 function createMockExportManager() {
   return {
     queueChange: vi.fn(),
@@ -92,6 +98,7 @@ function createMockActor(
     },
     getFlag: (_moduleId: string, key: string) => {
       if (key === "characterId") return characterId ?? undefined;
+      if (key === "writeLevel" && !("writeLevel" in flags)) return activeWriteLevel();
       return flags[key];
     },
   };

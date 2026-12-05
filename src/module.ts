@@ -12,12 +12,13 @@ import {
   canImportCharacters,
   onImportButtonClick,
   registerModuleApi,
+  warnAtStartup,
 } from "./ui/index.js";
 import { ImportOrchestrator } from "./import/index.js";
 import { ExportManager, HookManager } from "./export/index.js";
 
 import { registerDemiplaneMappingTemplates, registerMappingSyncHook } from "./mapping/index.js";
-import { reconcileDuplicateLink, registerSyncNotice, isWritingEnabled, WRITE_LEVEL_SETTING } from "./sync/index.js";
+import { migrateWorldWriteLevel, reconcileDuplicateLink, registerSyncNotice } from "./sync/index.js";
 import {
   disconnectLinkedCharacter,
   exportLinkedCharacter,
@@ -90,20 +91,26 @@ async function initializeModule(): Promise<void> {
 
   debugLog(`API registered`);
 
+  // Before the warning, so characters given the old world level count.
+  await moveWorldWriteLevel();
+
   // Show the pre-release warning last and do NOT await it: initialization
   // (client, orchestrator, hook manager, module API) must be complete before
   // the user can act, so an import started while the dialog is still open runs
   // against fully-wired singletons instead of half-initialized ones. Only
-  // applies once writing to Demiplane is enabled (any level other than "read-only").
-  if (isWritingEnabled() && isPreReleaseVersion(game.modules.get(MODULE_ID)?.version)) {
-    void showPreReleaseWarning();
+  // applies when a character this user can act for writes to Demiplane.
+  warnAtStartup();
+}
+
+/** Moves the retired world write level onto linked characters (GM, once). */
+async function moveWorldWriteLevel(): Promise<void> {
+  try {
+    await migrateWorldWriteLevel();
+  } catch (error) {
+    debugLog(`[write-level] moving the world level failed: ${error instanceof Error ? error.message : String(error)}`);
   }
 }
 
-/**
- * Keeps the client token in sync when the setting changes, and re-shows the
- * pre-release warning whenever auto-sync is switched on.
- */
 /**
  * Backstop for the duplicate-link problem: native Foundry operations (JSON
  * import, Duplicate, copy/paste, compendium import, backup restore) copy the
@@ -149,19 +156,6 @@ function registerTokenSyncHooks(): void {
   Hooks.on("clientSettingChanged", ((key: string) => {
     if (key === `${MODULE_ID}.demiplaneToken`) syncClientToken(client);
   }) as (...args: unknown[]) => void);
-
-  Hooks.on("updateSetting", ((setting: { key: string }) => {
-    // The pre-release warning is tied to writing being enabled. Show it whenever
-    // the write level changes to a value that permits writing, so users are
-    // re-warned before writing.
-    if (
-      setting.key === `${MODULE_ID}.${WRITE_LEVEL_SETTING}` &&
-      isWritingEnabled() &&
-      isPreReleaseVersion(game.modules.get(MODULE_ID)?.version)
-    ) {
-      showPreReleaseWarning();
-    }
-  }) as (...args: unknown[]) => void);
 }
 
 // Add "Import Demiplane Character" button to the Actors sidebar
@@ -182,27 +176,8 @@ Hooks.on("renderActorDirectory", (_app: unknown, html: HTMLElement) => {
   actionButtons.appendChild(button);
 });
 
-/**
- * Whether the pre-release warning applies to this build. Release builds have
- * the `#{VERSION}#` placeholder replaced with a plain version number, so the
- * dialog is only shown for beta versions and unreplaced development builds.
- */
-export function isPreReleaseVersion(version: string | null | undefined): boolean {
-  if (!version) return false;
-  return version === "#{VERSION}#" || version.toLowerCase().includes("beta");
-}
-
-function showPreReleaseWarning(): Promise<void> {
-  return foundry.applications.api.DialogV2.prompt({
-    window: { title: "Demiplane PF2e Sync — Pre-Release Warning" },
-    content: `
-      <p><strong>This module is pre-release software and should only be used for testing.</strong></p>
-      <p>Using this module can result in data loss for the Foundry Actor, the Demiplane character, or both.</p>
-      <p>Please ensure you have backups before proceeding.</p>
-    `,
-    ok: { label: "I Understand" },
-  }).then(() => undefined);
-}
+/** Re-exported for existing callers; the warning itself lives in ui/. */
+export { isPreReleaseVersion } from "./ui/index.js";
 
 // Add "Update from Demiplane" to actor right-click context menu
 // Parameter types are inferred from the hook registry: v14 passes the directory

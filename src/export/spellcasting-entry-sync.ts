@@ -68,7 +68,7 @@ export function queueSpellcastingEntryChanges(
   item: Item,
   changes: Record<string, unknown>
 ): void {
-  if (!canWriteSpellSlots()) return;
+  if (!canWriteSpellSlots(actor)) return;
   const changedSlots = changedSlotsOf(changes);
   if (!changedSlots) return;
 
@@ -141,7 +141,7 @@ function queueSpontaneousSlotChanges(
  * re-checks so direct callers are gated too.
  */
 export function queueSpellSlotResync(exportManager: ExportManager, actor: Actor, item: Item): void {
-  if (!canWriteSpellSlots()) return;
+  if (!canWriteSpellSlots(actor)) return;
   if ((item as { type?: string }).type !== "spellcastingEntry") return;
   const feature = readSpellFeature(item);
   if (!feature) return;

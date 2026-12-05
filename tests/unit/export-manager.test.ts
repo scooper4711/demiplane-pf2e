@@ -22,9 +22,7 @@ let autoSyncEnabled = true;
 let configuredToken = "test-token";
 vi.stubGlobal("game", {
   settings: {
-    // autoSyncEnabled true = full write; false = no writing.
     get: (_moduleId: string, key: string) => {
-      if (key === "syncWriteLevel") return autoSyncEnabled ? "full" : "read-only";
       // The push auth gate reconciles the client from this setting (see
       // token-source.ts); a non-empty value keeps the client authenticated.
       if (key === "demiplaneToken") return configuredToken;
@@ -38,11 +36,17 @@ import { computeEngineSig } from "../../src/core/engine-sig.js";
 import { isSyncActive } from "../../src/sync/sync-pause.js";
 import { MODULE_ID } from "../../src/core/types.js";
 
+/** The level every mock actor reports: autoSyncEnabled true = full write; false = no writing. */
+function activeWriteLevel(): string {
+  return autoSyncEnabled ? "full" : "read-only";
+}
+
 function createMockActor(characterId = "char-123", lastUpdated?: string) {
   return {
     getFlag: (_moduleId: string, key: string) => {
       if (key === "characterId") return characterId;
       if (key === "lastUpdated") return lastUpdated;
+      if (key === "writeLevel") return activeWriteLevel();
       return undefined;
     },
     setFlag: vi.fn().mockResolvedValue(undefined),
@@ -52,7 +56,7 @@ function createMockActor(characterId = "char-123", lastUpdated?: string) {
 function createFlagTrackingActor(characterId = "char-123", lastUpdated?: string) {
   const flags: Record<string, unknown> = { characterId, lastUpdated };
   return {
-    getFlag: (_moduleId: string, key: string) => flags[key],
+    getFlag: (_moduleId: string, key: string) => (key === "writeLevel" ? activeWriteLevel() : flags[key]),
     setFlag: vi.fn((_moduleId: string, key: string, value: unknown) => {
       flags[key] = value;
       return Promise.resolve();
@@ -1206,11 +1210,22 @@ describe("ExportManager", () => {
   });
 
   describe("flush with no characterId", () => {
+    it("writes nothing and reports success for a Read-only actor without a link", async () => {
+      const client = createMockClient();
+      const manager = new ExportManager(client as never);
+      const actor = { getFlag: () => undefined, setFlag: vi.fn() };
+
+      const result = await manager.flush(actor as never);
+
+      expect(result).toEqual({ success: true });
+    });
+
     it("returns error when actor has no linked character", async () => {
       const client = createMockClient();
       const manager = new ExportManager(client as never);
+      // A level that writes but no link: only the missing link stops the push.
       const actor = {
-        getFlag: () => undefined,
+        getFlag: (_moduleId: string, key: string) => (key === "writeLevel" ? "full" : undefined),
         setFlag: vi.fn(),
       };
 

@@ -32,6 +32,7 @@ describe("demiplane-info-button", () => {
       name: "Bob",
       getFlag: vi.fn((_m: string, k: string) => {
         if (k === "characterId") return DEMI_UUID;
+        if (k === "writeLevel") return autoSyncEnabled ? "full" : "read-only";
         if (k === "importIssues") return ["imp issue"];
         if (k === "exportIssues") return ["exp issue"];
         if (k === "unmappedSlugs") return [{ slug: "goblin-blade", kind: "equipment" }];
@@ -55,7 +56,6 @@ describe("demiplane-info-button", () => {
       settings: {
         get: vi.fn((_m: string, k: string) => {
           if (k === "demiplaneToken") return "tok";
-          if (k === "syncWriteLevel") return autoSyncEnabled ? "full" : "read-only";
           return undefined;
         }),
       },
@@ -203,9 +203,156 @@ describe("demiplane-info-button", () => {
     expect(push?.tooltip).toContain("Write to Demiplane");
   });
 
+  describe("write level", () => {
+    /** A rendered dialog holding the write-level dropdown, its hint and the Push button. */
+    function dialogWithWriteLevel() {
+      const listeners: Array<() => void> = [];
+      const select = { value: "full", addEventListener: (_e: string, fn: () => void) => listeners.push(fn) };
+      const hint = { innerHTML: "" };
+      const push = { disabled: false, dataset: {} as Record<string, string> };
+      const fakeDialog = {
+        element: {
+          querySelector: (selector: string) => {
+            if (selector === ".demiplane-write-level") return select;
+            if (selector === ".demiplane-write-level-hint") return hint;
+            if (selector === 'button[data-action="push"]') return push;
+            return null;
+          },
+          querySelectorAll: () => [],
+        },
+      };
+      /** Picks a level and lets its save (and anything queued before it) settle. */
+      const choose = async (value: string) => {
+        select.value = value;
+        for (const fn of listeners) fn();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      };
+      return { fakeDialog, select, hint, push, choose };
+    }
+
+    async function openDialogWith(fakeDialog: unknown) {
+      wait.mockImplementationOnce(async (opts: { render?: (event: unknown, dialog: unknown) => void }) => {
+        opts.render?.({}, fakeDialog);
+        return "dismiss";
+      });
+      await showDemiplaneInfoDialog(actor as never, DEMI_UUID, importFn as never, exportFn as never);
+    }
+
+    it("shows the character's own level, preselected", async () => {
+      await showDemiplaneInfoDialog(actor as never, DEMI_UUID, importFn as never, exportFn as never);
+      const opts = wait.mock.calls[0][0] as { content: string };
+      expect(opts.content).toContain('<option value="full" selected>');
+      expect(opts.content).toContain("Write to Demiplane");
+    });
+
+    it("saves a new level at once and disables Push at Read-only", async () => {
+      const { fakeDialog, hint, push, choose } = dialogWithWriteLevel();
+      await openDialogWith(fakeDialog);
+
+      await choose("read-only");
+
+      expect(actor.setFlag).toHaveBeenCalledWith(MODULE_ID, "writeLevel", "read-only");
+      expect(hint.innerHTML).toContain("Nothing is written to Demiplane");
+      expect(push.disabled).toBe(true);
+      expect(push.dataset.tooltip).toContain("Write to Demiplane");
+    });
+
+    it("enables Push and warns on a pre-release build when raised from Read-only", async () => {
+      autoSyncEnabled = false;
+      const prompt = vi.fn().mockResolvedValue(undefined);
+      (globalThis as unknown as { foundry: unknown }).foundry = {
+        applications: { api: { DialogV2: { wait, prompt } } },
+      };
+      (globalThis as unknown as { game: Record<string, unknown> }).game.modules = {
+        get: () => ({ version: "2.0.0-beta.1" }),
+      };
+      const { fakeDialog, push, choose } = dialogWithWriteLevel();
+      await openDialogWith(fakeDialog);
+
+      await choose("session");
+
+      expect(actor.setFlag).toHaveBeenCalledWith(MODULE_ID, "writeLevel", "session");
+      expect(push.disabled).toBe(false);
+      expect(push.dataset.tooltip).toBe("");
+      expect(prompt).toHaveBeenCalledTimes(1);
+    });
+
+    it("puts the dropdown back and says so when the save fails", async () => {
+      actor.setFlag = vi.fn().mockRejectedValue(new Error("no permission"));
+      const { fakeDialog, select, hint, push, choose } = dialogWithWriteLevel();
+      await openDialogWith(fakeDialog);
+
+      await choose("read-only");
+
+      expect(select.value).toBe("full");
+      expect(hint.innerHTML).toContain("actually removes it");
+      expect(push.disabled).toBe(false);
+      expect(globalThis.ui.notifications.error).toHaveBeenCalledWith(expect.stringContaining("no permission"));
+    });
+
+    it("ends on the last level that saved when an earlier quick change failed", async () => {
+      actor.setFlag = vi.fn(async (_m: string, _k: string, value: string) => {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        if (value === "story") throw new Error("offline");
+      });
+      const { fakeDialog, select, hint, push, choose } = dialogWithWriteLevel();
+      await openDialogWith(fakeDialog);
+
+      void choose("story");
+      await choose("read-only");
+      await vi.waitFor(() => expect(actor.setFlag).toHaveBeenCalledTimes(2));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(select.value).toBe("read-only");
+      expect(hint.innerHTML).toContain("Nothing is written");
+      expect(push.disabled).toBe(true);
+    });
+
+    it("saves quick changes in order and warns only once", async () => {
+      autoSyncEnabled = false;
+      const prompt = vi.fn().mockResolvedValue(undefined);
+      (globalThis as unknown as { foundry: unknown }).foundry = {
+        applications: { api: { DialogV2: { wait, prompt } } },
+      };
+      (globalThis as unknown as { game: Record<string, unknown> }).game.modules = {
+        get: () => ({ version: "2.0.0-beta.1" }),
+      };
+      const saves: string[] = [];
+      actor.setFlag = vi.fn(async (_m: string, _k: string, value: string) => {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        saves.push(value);
+      });
+      const { fakeDialog, choose } = dialogWithWriteLevel();
+      await openDialogWith(fakeDialog);
+
+      void choose("story");
+      await choose("full");
+      await vi.waitFor(() => expect(saves).toEqual(["story", "full"]));
+
+      expect(prompt).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps Push disabled while a sync is in flight", async () => {
+      actor.getFlag = vi.fn((_m: string, k: string) => {
+        if (k === "characterId") return DEMI_UUID;
+        if (k === "writeLevel") return "full";
+        if (k === "syncActiveTokens") return ["in-flight"];
+        return undefined;
+      });
+      const { fakeDialog, push, choose } = dialogWithWriteLevel();
+      await openDialogWith(fakeDialog);
+
+      await choose("story");
+
+      expect(push.disabled).toBe(true);
+      expect(push.dataset.tooltip).toContain("already in progress");
+    });
+  });
+
   it("disables update and push with tooltips while a sync is in flight", async () => {
     actor.getFlag = vi.fn((_m: string, k: string) => {
       if (k === "characterId") return DEMI_UUID;
+      if (k === "writeLevel") return "full";
       if (k === "syncActiveTokens") return ["in-flight"];
       return undefined;
     });

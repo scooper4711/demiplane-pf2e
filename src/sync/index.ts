@@ -33,6 +33,7 @@ export {
   DEFAULT_WRITE_LEVEL,
   WRITE_LEVEL_DESCRIPTIONS,
   WRITE_LEVEL_LABELS,
+  WRITE_LEVEL_FLAG,
   WRITE_LEVEL_SETTING,
   canDeleteInventory,
   canSoftDeleteInventory,
@@ -49,6 +50,12 @@ export {
   canWriteOrganizedPlayId,
   canWriteSessionState,
   canWriteSpellSlots,
+  getWriteLevel,
+  isWriteLevel,
   isWritingEnabled,
+  levelWrites,
+  setWriteLevel,
   shouldSkipZeroQuantityItems,
 } from "./write-level.js";
+export type { WriteLevel } from "./write-level.js";
+export { migrateWorldWriteLevel } from "./write-level-migration.js";

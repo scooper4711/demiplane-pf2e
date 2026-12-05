@@ -1,12 +1,13 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { getLinkedCharacterId, findActorLinkedTo, reconcileDuplicateLink } from "../../src/sync/actor-link.js";
+import { getWriteLevel } from "../../src/sync/write-level.js";
 
 const MODULE_ID = "demiplane-pf2e";
 
-/** Minimal actor stub whose characterId flag is backed by a plain field. */
-function makeActor(id: string, characterId?: string) {
+/** Minimal actor stub whose module flags (characterId plus any `extra`) are plain fields. */
+function makeActor(id: string, characterId?: string, extra: Record<string, unknown> = {}) {
   const flags: Record<string, Record<string, unknown>> = {};
-  if (characterId !== undefined) flags[MODULE_ID] = { characterId };
+  if (characterId !== undefined) flags[MODULE_ID] = { characterId, ...extra };
   return {
     id,
     name: `Actor ${id}`,
@@ -63,6 +64,19 @@ describe("actor-link", () => {
     expect(copy.unsetFlag).toHaveBeenCalledWith(MODULE_ID, "characterId");
     expect(original.unsetFlag).not.toHaveBeenCalled();
     expect(ui.notifications.warn).toHaveBeenCalled();
+  });
+
+  // Design decision (per-character-write-level design.md, "Copies keep their
+  // level"): a character imported as JSON or restored from a backup keeps the
+  // write level it was saved with. Don't strip it on arrival.
+  it("reconcileDuplicateLink keeps the write level of an arriving character with a unique link", async () => {
+    const arrived = makeActor("a", "uuid-1", { writeLevel: "full" });
+    actors.push(arrived);
+
+    await reconcileDuplicateLink(arrived as never);
+
+    expect(arrived.unsetFlag).not.toHaveBeenCalled();
+    expect(getWriteLevel(arrived as never)).toBe("full");
   });
 
   it("reconcileDuplicateLink does nothing when the link is unique", async () => {

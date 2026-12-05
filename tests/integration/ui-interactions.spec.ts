@@ -96,11 +96,40 @@ test.describe("Module UI interactions", () => {
     await expect(dialog.locator("button[data-action='push']")).toBeVisible();
     await expect(dialog.locator("button[data-action='dismiss']")).toBeVisible();
 
-    // Auto-sync defaults off, so the push button is disabled with a hint.
+    // A character starts Read-only, so the push button is disabled with a hint.
+    await expect(dialog.locator('select[name="writeLevel"]')).toHaveValue("read-only");
     await expect(dialog.locator("button[data-action='push']")).toBeDisabled();
 
     await dialog.locator("button[data-action='dismiss']").click();
     await expect(dialog).toHaveCount(0);
+  });
+
+  test("the Demiplane window changes the character's write level at once", async () => {
+    await openActorSheet(page, actorId);
+    await page.locator(".demiplane-info-btn").first().click();
+    const dialog = page.locator(".demiplane-sync-dialog");
+    const level = dialog.locator('select[name="writeLevel"]');
+    const push = dialog.locator("button[data-action='push']");
+
+    try {
+      // Raising it from Read-only saves the flag, enables Push and, on a dev
+      // build, raises the pre-release warning.
+      await level.selectOption("session");
+      const warning = page.locator(".application.dialog", { hasText: "Pre-Release Warning" });
+      await expect(warning).toBeVisible();
+      await warning.locator("button[data-action='ok']").click();
+      await expect(dialog.locator(".demiplane-write-level-hint")).toContainText("hit points");
+      await expect(push).toBeEnabled();
+      await expect.poll(() => writeLevelOf(page, actorId)).toBe("session");
+
+      // Back to Read-only: Push is unavailable again, with no new warning.
+      await level.selectOption("read-only");
+      await expect(push).toBeDisabled();
+      await expect.poll(() => writeLevelOf(page, actorId)).toBe("read-only");
+      await expect(warning).toHaveCount(0);
+    } finally {
+      await setActorWriteLevel(page, actorId, "read-only");
+    }
   });
 
   test("actor directory context menu offers Update from Demiplane", async () => {
@@ -134,6 +163,11 @@ test.describe("Module UI interactions", () => {
     const prompt = page.locator(".application.dialog", { has: page.locator('input[name="characterRef"]') });
     await expect(prompt).toBeVisible();
     await expect(prompt.locator(".window-title")).toContainText("Import Demiplane Character");
+
+    // The write level is chosen here too, Read-only until changed.
+    await expect(prompt.locator('select[name="writeLevel"]')).toHaveValue("read-only");
+    await prompt.locator('select[name="writeLevel"]').selectOption("full");
+    await expect(prompt.locator(".demiplane-write-level-hint")).toContainText("actually removes it");
 
     await prompt.locator('input[name="characterRef"]').fill("not-a-valid-uuid");
     await prompt.locator("button[data-action='ok']").click();
@@ -238,4 +272,25 @@ async function clearNotifications(page: Page): Promise<void> {
   await page.evaluate(() => {
     document.querySelectorAll("#notifications li").forEach((el) => el.remove());
   });
+}
+
+/** The actor's `writeLevel` flag, or undefined when it has none. */
+async function writeLevelOf(page: Page, actorId: string): Promise<string | undefined> {
+  return page.evaluate(
+    ({ id, moduleId }) =>
+      // @ts-expect-error Foundry global
+      game.actors.get(id).getFlag(moduleId, "writeLevel") as string | undefined,
+    { id: actorId, moduleId: MODULE_ID }
+  );
+}
+
+/** Sets the actor's write level directly (cleanup; the UI path is under test above). */
+async function setActorWriteLevel(page: Page, actorId: string, level: string): Promise<void> {
+  await page.evaluate(
+    async ({ id, moduleId, level }) => {
+      // @ts-expect-error Foundry global
+      await game.actors.get(id).setFlag(moduleId, "writeLevel", level);
+    },
+    { id: actorId, moduleId: MODULE_ID, level }
+  );
 }

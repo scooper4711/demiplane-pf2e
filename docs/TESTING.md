@@ -52,6 +52,25 @@ npx foundry-test dev stop
 
 Then open http://localhost:30000 and join as Gamemaster.
 
+## Testing on a remote server
+
+When this machine is busy, test on another Foundry server instead:
+
+```bash
+npm run deploy:server
+```
+
+It builds the module, copies it into the server's `Data/modules/demiplane-pf2e`
+over SSH (replacing whatever was there) and restarts the server's container so
+Foundry reads the new manifest. Set `DEPLOY_SSH_HOST`, `DEPLOY_MODULES_DIR` and,
+optionally, `DEPLOY_CONTAINER` and `DEPLOY_DOCKER` in `.env` (see
+`.env.example`).
+
+The build is labeled `unreleased-<commit>`, with `-dirty` when tracked files
+have uncommitted changes. No release tag can look like that, and the
+pre-release warning treats it as pre-release. Its manifest and download URLs are
+blank, so Foundry never offers to replace it with a release.
+
 ## Integration tests
 
 One command does everything (boot → seed if needed → suite → failure

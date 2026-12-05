@@ -8,13 +8,29 @@
 
 import { MODULE_ID } from "../core/index.js";
 import type { ImportCharacterFn } from "../flows/index.js";
-import { clearAllIssues, findActorLinkedTo, getLinkedCharacterId } from "../sync/index.js";
+import {
+  DEFAULT_WRITE_LEVEL,
+  WRITE_LEVEL_FLAG,
+  clearAllIssues,
+  findActorLinkedTo,
+  getLinkedCharacterId,
+  setWriteLevel,
+  type WriteLevel,
+} from "../sync/index.js";
 import { parseCharacterLinkInput } from "./character-link-input.js";
 import { previewCharacter, type CharacterPreview } from "./character-preview.js";
 import { escapeHtml } from "./html.js";
 import { ensureWorkingToken } from "./token-dialog.js";
+import { warnOnLevelChange } from "./pre-release-warning.js";
+import { attachWriteLevelHint, buildWriteLevelField, toWriteLevel } from "./write-level-field.js";
 
 type FoundPreview = Extract<CharacterPreview, { found: true }>;
+
+/** What the link prompt asks for: the character and how much to write back. */
+interface LinkRequest {
+  characterId: string;
+  writeLevel: WriteLevel;
+}
 
 /** How many item names the replace warning lists before summarizing the rest. */
 const LISTED_ITEMS = 8;
@@ -28,8 +44,10 @@ export function canConnectToDemiplane(actor: Actor, user: User | null | undefine
 
 /** Runs the whole connect flow for `actor`. Every step can be canceled. */
 export async function connectActorToDemiplane(actor: Actor, importCharacter: ImportCharacterFn): Promise<void> {
-  const characterId = await askForCharacterLink();
-  if (!characterId || isLinkedElsewhere(actor, characterId)) return;
+  const request = await askForCharacterLink();
+  if (!request) return;
+  const { characterId } = request;
+  if (isLinkedElsewhere(actor, characterId)) return;
 
   const token = await ensureWorkingToken();
   if (!token) return;
@@ -43,32 +61,39 @@ export async function connectActorToDemiplane(actor: Actor, importCharacter: Imp
 
   // The dialogs may have stayed open a while: re-check before writing.
   if (!canConnectToDemiplane(actor, game.user) || isLinkedElsewhere(actor, characterId)) return;
-  await linkAndImport(actor, characterId, token, importCharacter);
+  await linkAndImport(actor, request, token, importCharacter);
 }
 
 /**
- * Asks for the character's Demiplane address until it parses, or the user
- * closes the dialog.
+ * Asks for the character's Demiplane address and write level until the
+ * address parses, or the user closes the dialog. A retry keeps the level the
+ * user already picked.
  *
- * @returns The character ID, or `""` when the user canceled.
+ * @returns The character ID and write level, or `undefined` when the user canceled.
  */
-async function askForCharacterLink(): Promise<string> {
+async function askForCharacterLink(): Promise<LinkRequest | undefined> {
   let problem = "";
+  let writeLevel: WriteLevel = DEFAULT_WRITE_LEVEL;
   for (;;) {
-    const result = await foundry.applications.api.DialogV2.input<{ characterLink: string }>({
+    const result = await foundry.applications.api.DialogV2.input<{ characterLink: string; writeLevel: string }>({
       window: { title: "Connect to Demiplane" },
-      content: buildLinkPromptContent(problem),
+      content: buildLinkPromptContent(problem, writeLevel),
       ok: { label: "Next", icon: "fa-solid fa-arrow-right" },
+      render: (_event, dialog) => attachWriteLevelHint(dialog.element),
     });
-    if (!result) return "";
+    if (!result) return undefined;
+    writeLevel = toWriteLevel(result.writeLevel);
     const parsed = parseCharacterLinkInput(result.characterLink);
-    if (parsed.valid) return parsed.uuid;
+    if (parsed.valid) return { characterId: parsed.uuid, writeLevel };
     problem = parsed.error;
   }
 }
 
-/** The link prompt body; `problem` explains why the last paste didn't work. */
-export function buildLinkPromptContent(problem: string): string {
+/**
+ * The link prompt body; `problem` explains why the last paste didn't work, and
+ * `writeLevel` is preselected.
+ */
+export function buildLinkPromptContent(problem: string, writeLevel: WriteLevel = DEFAULT_WRITE_LEVEL): string {
   const problemLine = problem ? `<p class="demiplane-token-reason">${escapeHtml(problem)}</p>` : "";
   return `
     ${problemLine}
@@ -77,7 +102,8 @@ export function buildLinkPromptContent(problem: string): string {
       <label for="demiplane-character-link">Demiplane character address</label>
       <input type="text" id="demiplane-character-link" name="characterLink" autocomplete="off" spellcheck="false"
         placeholder="https://app.demiplane.com/nexus/pathfinder2e/character-sheet/..." autofocus />
-    </div>`;
+    </div>
+    ${buildWriteLevelField(writeLevel)}`;
 }
 
 /** Refuses (and says why) when another actor already holds this character. */
@@ -123,19 +149,23 @@ function describeItems(names: string[]): string {
 }
 
 /**
- * Links the actor and imports, replacing every item. If the import stopped
- * before changing any item, the link is removed again so the actor is back as
- * it was and the player can simply try again. If it failed partway, the link
- * stays so "Update from Demiplane" can finish the job.
+ * Links the actor at the chosen write level and imports, replacing every item.
+ * The level is stored first, so the import already follows it. If the import
+ * stopped before changing any item, the link is removed again so the actor is
+ * back as it was and the player can simply try again. If it failed partway,
+ * the link stays so "Update from Demiplane" can finish the job.
  */
 async function linkAndImport(
   actor: Actor,
-  characterId: string,
+  request: LinkRequest,
   token: string,
   importCharacter: ImportCharacterFn
 ): Promise<void> {
+  const { characterId, writeLevel } = request;
   const originalIds = Array.from(actor.items, (item) => item.id ?? "");
+  await setWriteLevel(actor, writeLevel);
   await actor.setFlag(MODULE_ID, "characterId", characterId);
+  warnOnLevelChange(DEFAULT_WRITE_LEVEL, writeLevel);
   try {
     const summary = await importCharacter(actor, characterId, token, { wipe: "all" });
     if (summary.aborted) await unlink(actor);
@@ -158,8 +188,9 @@ export function hasSameItems(actor: Actor, originalIds: string[]): boolean {
   return currentIds.length === originalIds.length && originalIds.every((id) => currentIds.includes(id));
 }
 
-/** Takes the actor back to unlinked, without the failed attempt's issues. */
+/** Takes the actor back to unlinked, without the failed attempt's level or issues. */
 async function unlink(actor: Actor): Promise<void> {
   await actor.unsetFlag(MODULE_ID, "characterId");
+  await actor.unsetFlag(MODULE_ID, WRITE_LEVEL_FLAG);
   clearAllIssues(actor);
 }
