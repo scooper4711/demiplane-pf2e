@@ -59,7 +59,7 @@ test.describe("Kyra Soft Delete", () => {
       await storeGuessedPicks(page, CHARACTER_UUID, imported.summary.unresolvedChoices);
       await waitForSyncRelease(page, CHARACTER_UUID);
 
-      savedSettings = await setWriteLevel(page, "session");
+      savedSettings = await setWriteLevel(page, CHARACTER_UUID, "session");
 
       const targets = await demiplaneActor(page, CHARACTER_UUID).evaluate(
         (actor) => {
@@ -137,7 +137,7 @@ test.describe("Kyra Soft Delete", () => {
       await stopCoverage(page, "kyra-soft-delete");
     } finally {
       if (page && savedSettings) {
-        await restoreWriteLevel(page, savedSettings);
+        await restoreWriteLevel(page, CHARACTER_UUID, savedSettings);
       }
       const restore = await withApiRetry("restore engines", async () => {
         const res = await client.updateCharacter({
@@ -204,7 +204,7 @@ test.describe("Kyra Soft Delete", () => {
       // via an item update should import as-is (not be skipped) because
       // shouldSkipZeroQuantityItems() is only true at session level.
       // First, prove full-sync deletion prompts and removes the engine.
-      savedSettings = await setWriteLevel(page, "full");
+      savedSettings = await setWriteLevel(page, CHARACTER_UUID, "full");
 
       const targets = await demiplaneActor(page, CHARACTER_UUID).evaluate(
         (actor) => {
@@ -259,7 +259,7 @@ test.describe("Kyra Soft Delete", () => {
       );
       expect(names).toContain(qtyItem.name);
     } finally {
-      if (page && savedSettings) await restoreWriteLevel(page, savedSettings);
+      if (page && savedSettings) await restoreWriteLevel(page, CHARACTER_UUID, savedSettings);
       const restore = await withApiRetry("restore engines", async () => {
         const res = await client.updateCharacter({
           id: CHARACTER_UUID,

@@ -146,7 +146,7 @@ test.describe("Kyra Mutation Round-Trip", () => {
       );
 
       // Full sync for the push (hard deletes with prompt).
-      savedSettings = await setWriteLevel(page, "full");
+      savedSettings = await setWriteLevel(page, CHARACTER_UUID, "full");
 
       // Mutate every pushable field, then read back the actor state as the
       // expectations ( guards against Foundry clamping anything we sent).
@@ -380,7 +380,7 @@ test.describe("Kyra Mutation Round-Trip", () => {
       // meta makes the server reject the write ("unexpected null value for
       // type 'Int'"), and a full-CharacterData `data` blob is not accepted.
       if (page && savedSettings) {
-        await restoreWriteLevel(page, savedSettings);
+        await restoreWriteLevel(page, CHARACTER_UUID, savedSettings);
       }
       const restore = await withApiRetry("restore engines", async () => {
         const res = await client.updateCharacter({
