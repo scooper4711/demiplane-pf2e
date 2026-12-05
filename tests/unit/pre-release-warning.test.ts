@@ -30,6 +30,8 @@ describe("pre-release-warning", () => {
       ["1.0.0", false],
       ["#{VERSION}#", true],
       ["2.1.0-BETA.3", true],
+      ["unreleased-caa34c5", true],
+      ["unreleased-caa34c5-dirty", true],
       ["", false],
       [null, false],
     ])("%j → %s", (value, expected) => {

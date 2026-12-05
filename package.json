@@ -17,6 +17,7 @@
     "test:integration": "npx playwright test",
     "link:api": "node scripts/link-api.mjs link",
     "unlink:api": "node scripts/link-api.mjs unlink",
+    "deploy:server": "node scripts/deploy-server.mjs",
     "coverage:e2e": "foundry-test-coverage",
     "start:foundry": "foundry-test dev start",
     "dev": "npm run build && foundry-test dev start",

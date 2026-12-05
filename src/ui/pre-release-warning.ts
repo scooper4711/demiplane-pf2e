@@ -4,11 +4,13 @@ import { isWritingEnabled, getLinkedCharacterId, levelWrites, type WriteLevel } 
 /**
  * Whether the pre-release warning applies to this build. Release builds have
  * the `#{VERSION}#` placeholder replaced with a plain version number, so the
- * dialog is only shown for beta versions and unreplaced development builds.
+ * dialog is only shown for beta versions, local development builds (the bare
+ * placeholder) and `unreleased-<commit>` builds from `npm run deploy:server`.
  */
 export function isPreReleaseVersion(version: string | null | undefined): boolean {
   if (!version) return false;
-  return version === "#{VERSION}#" || version.toLowerCase().includes("beta");
+  const lower = version.toLowerCase();
+  return version === "#{VERSION}#" || lower.includes("beta") || lower.startsWith("unreleased");
 }
 
 /**
