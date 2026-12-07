@@ -82,7 +82,9 @@ async function initializeModule(): Promise<void> {
 
   // Recover from a previous session that crashed mid-sync, which would otherwise
   // leave a stale sync mark blocking all pushes for the affected character.
-  recoverStaleSyncPauses();
+  recoverStaleSyncPauses().catch((error: unknown) =>
+    debugLog(`[sync] clearing stale sync pauses failed: ${error instanceof Error ? error.message : String(error)}`)
+  );
 
   registerTokenSyncHooks();
   void removeSharedToken();
