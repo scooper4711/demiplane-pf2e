@@ -15,9 +15,20 @@ vi.mock("@scooper4711/demiplane-api", () => ({
       .trim(),
 }));
 
+type HookCallback = (...args: unknown[]) => void;
+type HookRegistration = [string, HookCallback];
+
+/** A Hooks.on/once stand-in that remembers every registration in `log`. */
+function recordingHook(log: HookRegistration[]): (event: string, callback: HookCallback) => number {
+  return (event, callback) => log.push([event, callback]);
+}
+
 describe("module entrypoint", () => {
-  let hooksOn: ReturnType<typeof vi.fn>;
-  let hooksOnce: ReturnType<typeof vi.fn>;
+  // Plain arrays rather than vi.fn() call logs: vitest clears mocks between tests
+  // (clearMocks defaults to true since v5), but the module registers its hooks
+  // once, on import in beforeAll, and every test looks them up.
+  const registeredOn: HookRegistration[] = [];
+  const registeredOnce: HookRegistration[] = [];
   let button: { addEventListener: ReturnType<typeof vi.fn> };
   let actionButtons: { querySelector: ReturnType<typeof vi.fn>; appendChild: ReturnType<typeof vi.fn> };
 
@@ -27,9 +38,9 @@ describe("module entrypoint", () => {
     // stand-in constructor is enough for those checks to resolve false.
     vi.stubGlobal("HTMLElement", class FakeHTMLElement {});
     globalThis.game.settings.registerMenu = vi.fn();
-    hooksOn = vi.fn();
-    (globalThis as unknown as { Hooks: { on: unknown } }).Hooks.on = hooksOn;
-    hooksOnce = (globalThis as unknown as { Hooks: { once: ReturnType<typeof vi.fn> } }).Hooks.once;
+    const hooks = (globalThis as unknown as { Hooks: { on: unknown; once: unknown } }).Hooks;
+    hooks.on = recordingHook(registeredOn);
+    hooks.once = recordingHook(registeredOnce);
     button = { addEventListener: vi.fn() };
     actionButtons = { querySelector: vi.fn().mockReturnValue(null), appendChild: vi.fn() };
     (globalThis as unknown as { document: { createElement: ReturnType<typeof vi.fn> } }).document = {
@@ -45,13 +56,11 @@ describe("module entrypoint", () => {
   });
 
   function onHook(event: string): ((...args: unknown[]) => void) | undefined {
-    const calls = hooksOn.mock.calls as Array<[string, (...args: unknown[]) => void]>;
-    return calls.find((c) => c[0] === event)?.[1];
+    return registeredOn.find((c) => c[0] === event)?.[1];
   }
 
   function onHooks(event: string): Array<(...args: unknown[]) => void> {
-    const calls = hooksOn.mock.calls as Array<[string, (...args: unknown[]) => void]>;
-    return calls.filter((c) => c[0] === event).map((c) => c[1]);
+    return registeredOn.filter((c) => c[0] === event).map((c) => c[1]);
   }
 
   /** A linked character at a level that writes, owned by nobody but the GM. */
@@ -67,8 +76,7 @@ describe("module entrypoint", () => {
   }
 
   function onceHook(event: string): ((...args: unknown[]) => void) | undefined {
-    const calls = hooksOnce.mock.calls as Array<[string, (...args: unknown[]) => void]>;
-    return calls.find((c) => c[0] === event)?.[1];
+    return registeredOnce.find((c) => c[0] === event)?.[1];
   }
 
   it("registers the directory and context-menu hooks", () => {
