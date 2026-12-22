@@ -48,7 +48,7 @@
   "devDependencies": {
     "@dfreds/foundry-types": "^14.370.0",
     "@eslint/js": "^10.0.1",
-    "@mermaid-js/mermaid-cli": "^11.17.0",
+    "@mermaid-js/mermaid-cli": "^12.2.0",
     "@playwright/test": "^1.66.0",
     "@rollup/plugin-commonjs": "^29.1.1",
     "@rollup/plugin-node-resolve": "^16.1.0",
