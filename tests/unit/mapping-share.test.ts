@@ -23,7 +23,7 @@ describe("mapping share", () => {
   it("exportAction writes a JSON file of all mappings", async () => {
     await setMapping("equipment", "religious-symbol", { uuid: HP, name: "Half Plate" });
 
-    await exportAction();
+    exportAction();
 
     const save = globalThis.foundry.utils.saveDataToFile;
     expect(save).toHaveBeenCalledTimes(1);
@@ -34,8 +34,8 @@ describe("mapping share", () => {
     expect(parsed.mappings.equipment["religious-symbol"]).toEqual({ uuid: HP, name: "Half Plate" });
   });
 
-  it("exportAction only notifies when there are no mappings", async () => {
-    await exportAction();
+  it("exportAction only notifies when there are no mappings", () => {
+    exportAction();
 
     expect(globalThis.foundry.utils.saveDataToFile).not.toHaveBeenCalled();
     expect(globalThis.ui.notifications.info).toHaveBeenCalledWith(expect.stringContaining("No mappings"));

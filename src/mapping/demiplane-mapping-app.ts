@@ -251,8 +251,8 @@ function buildDemiplaneMappingAppClass(): DemiplaneMappingAppConstructor {
       await clearAction(button.dataset);
     }
 
-    static async #onClickExport(): Promise<void> {
-      await exportAction();
+    static #onClickExport(): void {
+      exportAction();
     }
 
     static async #onClickImport(): Promise<void> {

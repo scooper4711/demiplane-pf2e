@@ -18,7 +18,7 @@ function exportFilename(): string {
  * into another world. Notifies (rather than writing an empty file) when there
  * is nothing to export.
  */
-export async function exportAction(): Promise<void> {
+export function exportAction(): void {
   const data = exportMappings();
   const count = Object.values(data.mappings).reduce((sum, forKind) => sum + Object.keys(forKind ?? {}).length, 0);
   if (count === 0) {
